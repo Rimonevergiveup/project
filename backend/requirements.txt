@@ -1,0 +1,13 @@
+fastapi>=0.100.0
+uvicorn>=0.23.0
+python-dotenv>=1.0.0
+deepface>=0.0.79
+opencv-python-headless>=4.8.0
+bnlp_toolkit>=4.0.0
+numpy>=1.24.0
+requests>=2.31.0
+python-multipart>=0.0.6
+scikit-learn>=1.3.0
+Pillow>=10.0.0
+supabase>=2.0.0
+easyocr>=1.7.0

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1021744902171",
+    "project_id": "finder-people-c4b5d",
+    "storage_bucket": "finder-people-c4b5d.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1021744902171:android:2d0d1081deeb00f78148be",
+        "android_client_info": {
+          "package_name": "com.antigravity.finder.finder"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAxGNTXwFF7lxLUSSvWhirjC0dk88FoQl4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

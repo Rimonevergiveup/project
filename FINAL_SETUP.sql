@@ -1,0 +1,306 @@
+-- =====================================================
+-- FINAL SETUP - Run this ONE file in Supabase SQL Editor
+-- =====================================================
+
+-- 1. Enable pgvector extension (for AI face search)
+create extension if not exists vector with schema extensions;
+
+-- 2. Create users table (with profileImageUrl)
+create table if not exists public.users (
+  id uuid references auth.users not null primary key,
+  uid text unique not null,
+  email text not null,
+  "fullName" text,
+  "phoneNumber" text,
+  district text,
+  "profileImageUrl" text,
+  "createdAt" timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+-- 3. Enable RLS for users
+alter table public.users enable row level security;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_policy p
+    JOIN pg_catalog.pg_class c ON p.polrelid = c.oid
+    JOIN pg_catalog.pg_namespace n ON c.relnamespace = n.oid
+    WHERE n.nspname = 'public'
+      AND c.relname = 'users'
+      AND p.polname = 'Users can read all users'
+  ) THEN
+    CREATE POLICY "Users can read all users"
+      ON public.users
+      FOR SELECT
+      USING (true);
+  END IF;
+END
+$$;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_policy p
+    JOIN pg_catalog.pg_class c ON p.polrelid = c.oid
+    JOIN pg_catalog.pg_namespace n ON c.relnamespace = n.oid
+    WHERE n.nspname = 'public'
+      AND c.relname = 'users'
+      AND p.polname = 'Users can update own data'
+  ) THEN
+    CREATE POLICY "Users can update own data"
+      ON public.users
+      FOR UPDATE
+      TO authenticated
+      USING ((SELECT auth.uid()) = id);
+  END IF;
+END
+$$;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_policy p
+    JOIN pg_catalog.pg_class c ON p.polrelid = c.oid
+    JOIN pg_catalog.pg_namespace n ON c.relnamespace = n.oid
+    WHERE n.nspname = 'public'
+      AND c.relname = 'users'
+      AND p.polname = 'Users can insert own data'
+  ) THEN
+    CREATE POLICY "Users can insert own data"
+      ON public.users
+      FOR INSERT
+      TO authenticated
+      WITH CHECK ((SELECT auth.uid()) = id);
+  END IF;
+END
+$$;
+
+-- 4. Create posts table (with AI columns)
+create table if not exists public.posts (
+  id uuid default gen_random_uuid() primary key,
+  type text not null,
+  name text not null,
+  age text,
+  gender text,
+  date text,
+  location text not null,
+  phone text,
+  description text,
+  "imageUrl" text,
+  "authorId" uuid references auth.users not null,
+  "supportCount" integer default 0,
+  supporters text[] default array[]::text[],
+  "createdAt" timestamp with time zone default timezone('utc'::text, now()) not null,
+  face_embedding vector(512),
+  nlp_keywords text[],
+  ai_processed boolean default false,
+  ai_processed_at timestamp with time zone
+);
+
+-- 5. Enable RLS for posts
+alter table public.posts enable row level security;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_policy p
+    JOIN pg_catalog.pg_class c ON p.polrelid = c.oid
+    JOIN pg_catalog.pg_namespace n ON c.relnamespace = n.oid
+    WHERE n.nspname = 'public'
+      AND c.relname = 'posts'
+      AND p.polname = 'Anyone can read posts'
+  ) THEN
+    CREATE POLICY "Anyone can read posts"
+      ON public.posts
+      FOR SELECT
+      USING (true);
+  END IF;
+END
+$$;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_policy p
+    JOIN pg_catalog.pg_class c ON p.polrelid = c.oid
+    JOIN pg_catalog.pg_namespace n ON c.relnamespace = n.oid
+    WHERE n.nspname = 'public'
+      AND c.relname = 'posts'
+      AND p.polname = 'Authenticated users can create posts'
+  ) THEN
+    CREATE POLICY "Authenticated users can create posts"
+      ON public.posts
+      FOR INSERT
+      TO authenticated
+      WITH CHECK ((auth.jwt() ->> 'role') = 'authenticated' OR auth.role() = 'authenticated');
+  END IF;
+END
+$$;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_policy p
+    JOIN pg_catalog.pg_class c ON p.polrelid = c.oid
+    JOIN pg_catalog.pg_namespace n ON c.relnamespace = n.oid
+    WHERE n.nspname = 'public'
+      AND c.relname = 'posts'
+      AND p.polname = 'Authors can update posts'
+  ) THEN
+    CREATE POLICY "Authors can update posts"
+      ON public.posts
+      FOR UPDATE
+      TO authenticated
+      USING ((SELECT auth.uid()) = "authorId");
+  END IF;
+END
+$$;
+
+-- 6. Create notifications table (with match data)
+create table if not exists public.notifications (
+  id uuid default gen_random_uuid() primary key,
+  user_id uuid references auth.users not null,
+  title text not null,
+  body text not null,
+  data jsonb, -- Store match details, contact info, etc.
+  is_read boolean default false,
+  "createdAt" timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+-- 7. Enable RLS for notifications
+alter table public.notifications enable row level security;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_policy p
+    JOIN pg_catalog.pg_class c ON p.polrelid = c.oid
+    JOIN pg_catalog.pg_namespace n ON c.relnamespace = n.oid
+    WHERE n.nspname = 'public'
+      AND c.relname = 'notifications'
+      AND p.polname = 'Users can view their own notifications'
+  ) THEN
+    CREATE POLICY "Users can view their own notifications"
+      ON public.notifications
+      FOR SELECT
+      TO authenticated
+      USING ((SELECT auth.uid()) = user_id);
+  END IF;
+END
+$$;
+
+-- 8. Create storage bucket
+insert into storage.buckets (id, name, public)
+values ('finder-images', 'finder-images', true)
+on conflict (id) do nothing;
+
+-- 9. Create storage policies
+drop policy if exists "Allow public view access" on storage.objects;
+drop policy if exists "Allow authenticated uploads" on storage.objects;
+drop policy if exists "Allow authenticated updates" on storage.objects;
+drop policy if exists "Allow authenticated deletes" on storage.objects;
+
+create policy "Allow public view access" on storage.objects for select to anon, authenticated using (bucket_id = 'finder-images');
+create policy "Allow authenticated uploads" on storage.objects for insert to authenticated with check (bucket_id = 'finder-images');
+create policy "Allow authenticated updates" on storage.objects for update to authenticated using (bucket_id = 'finder-images');
+create policy "Allow authenticated deletes" on storage.objects for delete to authenticated using (bucket_id = 'finder-images');
+
+-- 9.5 Create failed_ai_processing table for retry mechanism
+create table if not exists public.failed_ai_processing (
+  id uuid default gen_random_uuid() primary key,
+  post_id uuid references public.posts(id) not null,
+  image_url text not null,
+  description text,
+  type text not null,
+  name text not null,
+  age text,
+  gender text,
+  location text,
+  phone text,
+  author_id uuid references auth.users not null,
+  retry_count integer default 0,
+  error_message text,
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null,
+  last_retry_at timestamp with time zone
+);
+
+-- Enable RLS for failed_ai_processing
+alter table public.failed_ai_processing enable row level security;
+
+create policy "Service role can manage failed processing" 
+  on public.failed_ai_processing 
+  for all 
+  to service_role 
+  using (true) 
+  with check (true);
+
+-- 9.6 Create post_matches table for AI matches and chat
+-- Stores matches between lost and found posts for contact sharing
+create table if not exists public.post_matches (
+  id uuid default gen_random_uuid() primary key,
+  post_id_1 uuid references public.posts(id) not null,
+  post_id_2 uuid references public.posts(id) not null,
+  user_id_1 uuid references auth.users not null,
+  user_id_2 uuid references auth.users not null,
+  match_score float not null, -- AI match score (0-1)
+  face_similarity float, -- Face match score
+  nlp_similarity float, -- Text/NLP match score
+  status text default 'pending', -- pending, confirmed, rejected
+  user_1_contact_shared boolean default false,
+  user_2_contact_shared boolean default false,
+  chat_enabled boolean default false,
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null,
+  updated_at timestamp with time zone default timezone('utc'::text, now()) not null,
+  unique(post_id_1, post_id_2)
+);
+
+-- Enable RLS for post_matches
+alter table public.post_matches enable row level security;
+
+-- Users can view their own matches
+create policy "Users can view their own matches"
+  on public.post_matches
+  for select
+  to authenticated
+  using (user_id_1 = auth.uid() or user_id_2 = auth.uid());
+
+-- Service role can manage all matches (for AI backend)
+create policy "Service role can manage matches"
+  on public.post_matches
+  for all
+  to service_role
+  using (true)
+  with check (true);
+
+-- 10. Create AI face search function
+create or replace function match_faces (
+  query_embedding vector(512),
+  match_threshold float,
+  match_count int
+)
+returns table (id uuid, similarity float, data jsonb)
+language sql stable
+as $$
+  select
+    posts.id,
+    1 - (posts.face_embedding <=> query_embedding) as similarity,
+    jsonb_build_object(
+      'type', posts.type,
+      'name', posts.name,
+      'location', posts.location,
+      'imageUrl', posts."imageUrl",
+      'description', posts.description,
+      'phone', posts.phone,
+      'authorId', posts."authorId"
+    ) as data
+  from posts
+  where posts.ai_processed = true
+  and 1 - (posts.face_embedding <=> query_embedding) > match_threshold
+  order by similarity desc
+  limit match_count;
+$$;
+
+-- =====================================================
+-- SETUP COMPLETE!
+-- =====================================================
