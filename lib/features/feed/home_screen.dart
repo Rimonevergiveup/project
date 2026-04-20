@@ -349,7 +349,7 @@ class _HomeFeedContentState extends ConsumerState<HomeFeedContent>
         return CustomScrollView(
           slivers: [
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
+              padding: EdgeInsets.fromLTRB(16, 0, 16, MediaQuery.of(context).viewPadding.bottom + 80),
               sliver: SliverList(
                 delegate: SliverChildBuilderDelegate(
                   (context, index) => DocumentCard(doc: docs[index]),

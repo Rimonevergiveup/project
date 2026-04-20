@@ -214,7 +214,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 ? _buildEmptyState()
                 : ListView.builder(
                     // FIX: Added bottom padding so last card isn't hidden by FloatingNavBar
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
+                    padding: EdgeInsets.fromLTRB(16, 0, 16, MediaQuery.of(context).viewPadding.bottom + 80),
                     itemCount: _searchResults.length,
                     itemBuilder: (context, index) {
                       final item = _searchResults[index];

@@ -79,7 +79,6 @@ class _PostCardState extends ConsumerState<PostCard>
     final daysAgo = _getDaysAgo(createdAt.toString());
     final timeAgo = _getTimeAgo(createdAt.toString());
 
-    // Urgency level
     String urgencyLabel = '';
     Color urgencyColor = Colors.transparent;
     if (isLost) {
@@ -161,7 +160,6 @@ class _PostCardState extends ConsumerState<PostCard>
                         ],
                       ),
                     ),
-                    // Urgency badge
                     if (urgencyLabel.isNotEmpty)
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -187,7 +185,6 @@ class _PostCardState extends ConsumerState<PostCard>
                         ),
                       ),
                     const SizedBox(width: 6),
-                    // Type badge
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
@@ -206,7 +203,6 @@ class _PostCardState extends ConsumerState<PostCard>
                       ),
                     ),
                     const SizedBox(width: 4),
-                    // More options
                     if (currentUser != null && post['authorId'] == currentUser.id)
                       PopupMenuButton<String>(
                         icon: const Icon(Icons.more_vert, color: AppColors.secondary, size: 20),
@@ -233,7 +229,7 @@ class _PostCardState extends ConsumerState<PostCard>
                 ),
               ),
 
-              // Image
+              // Image (FIX: Removed fixed height: 220 so it scales on small phones)
               if (post['imageUrl'] != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
@@ -244,14 +240,12 @@ class _PostCardState extends ConsumerState<PostCard>
                       width: double.infinity,
                       fit: BoxFit.cover,
                       placeholder: (context, url) => Container(
-                        height: 220,
                         color: const Color(0xFFF1F3F5),
                         child: const Center(
                           child: CircularProgressIndicator(strokeWidth: 2),
                         ),
                       ),
                       errorWidget: (context, url, error) => Container(
-                        height: 220,
                         color: const Color(0xFFF1F3F5),
                         child: const Icon(Icons.broken_image_rounded, color: AppColors.textTertiary, size: 40),
                       ),
@@ -304,71 +298,75 @@ class _PostCardState extends ConsumerState<PostCard>
                       ),
                     ],
                     const SizedBox(height: 16),
-                    // Actions
-                    Row(
-                      children: [
-                        _buildAction(
-                          icon: isSupported ? Icons.favorite : Icons.favorite_border_rounded,
-                          label: 'Support',
-                          count: supportCount,
-                          isActive: isSupported,
-                          activeColor: AppColors.urgent,
-                          onTap: () {
-                            if (currentUser != null && postId.isNotEmpty) {
-                              ref.read(postControllerProvider.notifier).toggleSupport(postId, currentUser.id);
-                            }
-                          },
-                        ),
-                        _buildAction(
-                          icon: Icons.chat_bubble_outline_rounded,
-                          label: 'Comment',
-                          count: 0,
-                          onTap: () => _showCommentsBottomSheet(context, postId),
-                        ),
-                        _buildAction(
-                          icon: Icons.share_outlined,
-                          label: 'Share',
-                          count: 0,
-                          onTap: () {
-                            final shareText = 'Help find $name!\nLast seen: $location\nContact: $phone\n\nReported via FINDER app';
-                            Share.share(shareText);
-                          },
-                        ),
-                        const Spacer(),
-                        // Contact Button
-                        GestureDetector(
-                          onTap: () => _showContactDialog(context, phone, name),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-                            decoration: BoxDecoration(
-                              gradient: AppColors.primaryGradient,
-                              borderRadius: BorderRadius.circular(10),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AppColors.primary.withValues(alpha: 0.2),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
-                            ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.call_rounded, color: Colors.white, size: 16),
-                                SizedBox(width: 6),
-                                Text(
-                                  'Contact',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 13,
+                    
+                    // Actions (FIX: Wrapped in SingleChildScrollView to prevent overflow)
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          _buildAction(
+                            icon: isSupported ? Icons.favorite : Icons.favorite_border_rounded,
+                            label: 'Support',
+                            count: supportCount,
+                            isActive: isSupported,
+                            activeColor: AppColors.urgent,
+                            onTap: () {
+                              if (currentUser != null && postId.isNotEmpty) {
+                                ref.read(postControllerProvider.notifier).toggleSupport(postId, currentUser.id);
+                              }
+                            },
+                          ),
+                          _buildAction(
+                            icon: Icons.chat_bubble_outline_rounded,
+                            label: 'Comment',
+                            count: 0,
+                            onTap: () => _showCommentsBottomSheet(context, postId),
+                          ),
+                          _buildAction(
+                            icon: Icons.share_outlined,
+                            label: 'Share',
+                            count: 0,
+                            onTap: () {
+                              final shareText = 'Help find $name!\nLast seen: $location\nContact: $phone\n\nReported via FINDER app';
+                              Share.share(shareText);
+                            },
+                          ),
+                          const SizedBox(width: 8),
+                          // Contact Button
+                          GestureDetector(
+                            onTap: () => _showContactDialog(context, phone, name),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                              decoration: BoxDecoration(
+                                gradient: AppColors.primaryGradient,
+                                borderRadius: BorderRadius.circular(10),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: AppColors.primary.withValues(alpha: 0.2),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 2),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.call_rounded, color: Colors.white, size: 16),
+                                  SizedBox(width: 6),
+                                  Text(
+                                    'Contact',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -558,7 +556,6 @@ class _PostCardState extends ConsumerState<PostCard>
                           );
                         }
                         
-                        // FIX: Added PageStorageKey to prevent ScrollController duplicate attachment during rebuilds
                         return ListView.builder(
                           key: const PageStorageKey<String>('comments_list'),
                           controller: scrollController,

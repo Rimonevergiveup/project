@@ -200,7 +200,7 @@ class ProfileScreen extends ConsumerWidget {
               ),
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 100), // Added bottom padding for floating nav bar
+                  padding: EdgeInsets.fromLTRB(16, 0, 16, MediaQuery.of(context).viewPadding.bottom + 80), // Added bottom padding for floating nav bar
                   child: Column(
                     children: [
                       // Stats Row

@@ -161,23 +161,21 @@ class _DocumentCardState extends ConsumerState<DocumentCard> {
             ),
           ),
 
-          // Image Section
+          // Image Section (FIX: Removed fixed height: 220 so it scales on small phones)
           if (imageUrl != null)
             Padding(
               padding: const EdgeInsets.only(top: 12),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(0), // Matches PostCard image style
+                borderRadius: BorderRadius.circular(0), 
                 child: CachedNetworkImage(
                   imageUrl: imageUrl,
                   width: double.infinity,
                   fit: BoxFit.cover,
                   placeholder: (context, url) => Container(
-                    height: 220,
                     color: const Color(0xFFF1F3F5),
                     child: const Center(child: CircularProgressIndicator(strokeWidth: 2)),
                   ),
                   errorWidget: (context, url, error) => Container(
-                    height: 220,
                     color: const Color(0xFFF1F3F5),
                     child: const Icon(Icons.broken_image_rounded, color: AppColors.textTertiary, size: 40),
                   ),
@@ -233,68 +231,71 @@ class _DocumentCardState extends ConsumerState<DocumentCard> {
                 ],
                 const SizedBox(height: 16),
                 
-                // Actions Row (Matching PostCard exactly)
-                Row(
-                  children: [
-                    _buildAction(
-                      icon: isSupported ? Icons.favorite : Icons.favorite_border_rounded,
-                      label: 'Support',
-                      count: supportCount,
-                      isActive: isSupported,
-                      activeColor: AppColors.urgent,
-                      onTap: () {
-                        if (user != null) {
-                          ref.read(postControllerProvider.notifier).toggleDocumentSupport(docId, user.id);
-                        }
-                      },
-                    ),
-                    _buildAction(
-                      icon: Icons.chat_bubble_outline_rounded,
-                      label: 'Comment',
-                      count: 0,
-                      onTap: () => _showComments(context, docId),
-                    ),
-                    _buildAction(
-                      icon: Icons.share_outlined,
-                      label: 'Share',
-                      count: 0,
-                      onTap: () => Share.share('Help find this $docType belonging to $ownerName on FINDER!'),
-                    ),
-                    const Spacer(),
-                    // Contact Button (Matching PostCard exactly)
-                    GestureDetector(
-                      onTap: () => _contactOwner(context, phone, ownerName),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-                        decoration: BoxDecoration(
-                          gradient: AppColors.primaryGradient,
-                          borderRadius: BorderRadius.circular(10),
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.primary.withValues(alpha: 0.2),
-                              blurRadius: 8,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.call_rounded, color: Colors.white, size: 16),
-                            SizedBox(width: 6),
-                            Text(
-                              'Contact',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 13,
+                // Actions Row (FIX: Wrapped in SingleChildScrollView to prevent overflow)
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      _buildAction(
+                        icon: isSupported ? Icons.favorite : Icons.favorite_border_rounded,
+                        label: 'Support',
+                        count: supportCount,
+                        isActive: isSupported,
+                        activeColor: AppColors.urgent,
+                        onTap: () {
+                          if (user != null) {
+                            ref.read(postControllerProvider.notifier).toggleDocumentSupport(docId, user.id);
+                          }
+                        },
+                      ),
+                      _buildAction(
+                        icon: Icons.chat_bubble_outline_rounded,
+                        label: 'Comment',
+                        count: 0,
+                        onTap: () => _showComments(context, docId),
+                      ),
+                      _buildAction(
+                        icon: Icons.share_outlined,
+                        label: 'Share',
+                        count: 0,
+                        onTap: () => Share.share('Help find this $docType belonging to $ownerName on FINDER!'),
+                      ),
+                      const SizedBox(width: 8), // Changed from Spacer
+                      // Contact Button (Matching PostCard exactly)
+                      GestureDetector(
+                        onTap: () => _contactOwner(context, phone, ownerName),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                          decoration: BoxDecoration(
+                            gradient: AppColors.primaryGradient,
+                            borderRadius: BorderRadius.circular(10),
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppColors.primary.withValues(alpha: 0.2),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.call_rounded, color: Colors.white, size: 16),
+                              SizedBox(width: 6),
+                              Text(
+                                'Contact',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ],
             ),
