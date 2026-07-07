@@ -302,5 +302,170 @@ as $$
 $$;
 
 -- =====================================================
+-- ADDITIONAL AI UPDATES (Documents, matches, status column)
+-- =====================================================
+
+-- 11. Create documents table if not exists
+create table if not exists public.documents (
+  id uuid default gen_random_uuid() primary key,
+  type text not null, -- lost / found
+  doc_type text not null, -- NID, passport, student_id, etc.
+  owner_name text,
+  doc_number text,
+  location text not null,
+  date text,
+  phone text,
+  description text,
+  "imageUrl" text,
+  "authorId" uuid references auth.users not null,
+  "supportCount" integer default 0,
+  supporters text[] default array[]::text[],
+  "createdAt" timestamp with time zone default timezone('utc'::text, now()) not null,
+  nlp_keywords text[],
+  ai_processed boolean default false,
+  ai_processed_at timestamp with time zone,
+  status text default 'published'
+);
+
+-- Enable RLS for documents
+alter table public.documents enable row level security;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_policy p
+    JOIN pg_catalog.pg_class c ON p.polrelid = c.oid
+    JOIN pg_catalog.pg_namespace n ON c.relnamespace = n.oid
+    WHERE n.nspname = 'public'
+      AND c.relname = 'documents'
+      AND p.polname = 'Anyone can read documents'
+  ) THEN
+    CREATE POLICY "Anyone can read documents"
+      ON public.documents
+      FOR SELECT
+      USING (true);
+  END IF;
+END
+$$;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_policy p
+    JOIN pg_catalog.pg_class c ON p.polrelid = c.oid
+    JOIN pg_catalog.pg_namespace n ON c.relnamespace = n.oid
+    WHERE n.nspname = 'public'
+      AND c.relname = 'documents'
+      AND p.polname = 'Authenticated users can create documents'
+  ) THEN
+    CREATE POLICY "Authenticated users can create documents"
+      ON public.documents
+      FOR INSERT
+      TO authenticated
+      WITH CHECK ((auth.jwt() ->> 'role') = 'authenticated' OR auth.role() = 'authenticated');
+  END IF;
+END
+$$;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_policy p
+    JOIN pg_catalog.pg_class c ON p.polrelid = c.oid
+    JOIN pg_catalog.pg_namespace n ON c.relnamespace = n.oid
+    WHERE n.nspname = 'public'
+      AND c.relname = 'documents'
+      AND p.polname = 'Authors can update documents'
+  ) THEN
+    CREATE POLICY "Authors can update documents"
+      ON public.documents
+      FOR UPDATE
+      TO authenticated
+      USING ((SELECT auth.uid()) = "authorId");
+  END IF;
+END
+$$;
+
+-- 12. Create document_matches table if not exists
+create table if not exists public.document_matches (
+  id uuid default gen_random_uuid() primary key,
+  doc_id_1 uuid references public.documents(id) not null,
+  doc_id_2 uuid references public.documents(id) not null,
+  user_id_1 uuid references auth.users not null,
+  user_id_2 uuid references auth.users,
+  match_score float not null,
+  nlp_similarity float,
+  status text default 'pending',
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null,
+  unique(doc_id_1, doc_id_2)
+);
+
+-- Enable RLS for document_matches
+alter table public.document_matches enable row level security;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_policy p
+    JOIN pg_catalog.pg_class c ON p.polrelid = c.oid
+    JOIN pg_catalog.pg_namespace n ON c.relnamespace = n.oid
+    WHERE n.nspname = 'public'
+      AND c.relname = 'document_matches'
+      AND p.polname = 'Users can view their own document matches'
+  ) THEN
+    CREATE POLICY "Users can view their own document matches"
+      ON public.document_matches
+      FOR SELECT
+      TO authenticated
+      USING (user_id_1 = auth.uid() or user_id_2 = auth.uid());
+  END IF;
+END
+$$;
+
+-- Service role can manage all document matches (for AI backend)
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_policy p
+    JOIN pg_catalog.pg_class c ON p.polrelid = c.oid
+    JOIN pg_catalog.pg_namespace n ON c.relnamespace = n.oid
+    WHERE n.nspname = 'public'
+      AND c.relname = 'document_matches'
+      AND p.polname = 'Service role can manage document matches'
+  ) THEN
+    CREATE POLICY "Service role can manage document matches"
+      ON public.document_matches
+      FOR ALL
+      TO service_role
+      USING (true)
+      WITH CHECK (true);
+  END IF;
+END
+$$;
+
+-- 13. Ensure 'status' column exists in posts and documents
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns 
+    WHERE table_schema='public' AND table_name='posts' AND column_name='status'
+  ) THEN
+    ALTER TABLE public.posts ADD COLUMN status text default 'published';
+  END IF;
+END
+$$;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns 
+    WHERE table_schema='public' AND table_name='documents' AND column_name='status'
+  ) THEN
+    ALTER TABLE public.documents ADD COLUMN status text default 'published';
+  END IF;
+END
+$$;
+
+-- =====================================================
 -- SETUP COMPLETE!
 -- =====================================================

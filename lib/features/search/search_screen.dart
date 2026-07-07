@@ -124,7 +124,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 _fetchResults();
               },
               decoration: InputDecoration(
-                hintText: l10n.translate('search_hint') ?? 'Search by name, type, location...',
+                hintText: l10n.translate('search_hint'),
                 prefixIcon: const Icon(Icons.search, color: AppColors.primary),
                 suffixIcon: _searchQuery.isNotEmpty 
                   ? IconButton(

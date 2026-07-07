@@ -55,8 +55,9 @@ class _ReportPersonScreenState extends ConsumerState<ReportPersonScreen> {
         imageBytes = await _imageFile!.readAsBytes();
       }
 
-      await ref
-          .read(postControllerProvider.notifier)
+      try {
+        await ref
+            .read(postControllerProvider.notifier)
           .createPost(
             type: widget.type,
             name: _nameController.text.trim(),
@@ -66,17 +67,9 @@ class _ReportPersonScreenState extends ConsumerState<ReportPersonScreen> {
             location: _locationController.text.trim(),
             phone: _phoneController.text.trim(),
             description: _descriptionController.text.trim(),
-            imageBytes: imageBytes,
+            imageBytes: imageBytes ?? Uint8List(0),
           );
 
-      final postState = ref.read(postControllerProvider);
-      if (postState.hasError) {
-        if (mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(postState.error.toString())));
-        }
-      } else {
         if (mounted) {
           showDialog(
             context: context,
@@ -97,6 +90,12 @@ class _ReportPersonScreenState extends ConsumerState<ReportPersonScreen> {
                 ),
               ],
             ),
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(e.toString())),
           );
         }
       }

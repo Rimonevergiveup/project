@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:finder/theme/app_theme.dart';
 import 'package:intl/intl.dart';
@@ -70,11 +70,7 @@ class _PostCardState extends ConsumerState<PostCard>
     final description = post['description'] ?? '';
     final phone = post['phone'] ?? '';
     final postId = post['postId'] ?? '';
-    final supportCount = post['supportCount'] ?? 0;
-    final supporters = List<String>.from(post['supporters'] ?? []);
     final currentUser = ref.watch(authControllerProvider).value;
-    final isSupported =
-        currentUser != null && supporters.contains(currentUser.id);
     final createdAt = post['createdAt'];
     final daysAgo = _getDaysAgo(createdAt.toString());
     final timeAgo = _getTimeAgo(createdAt.toString());
@@ -305,24 +301,6 @@ class _PostCardState extends ConsumerState<PostCard>
                       child: Row(
                         children: [
                           _buildAction(
-                            icon: isSupported ? Icons.favorite : Icons.favorite_border_rounded,
-                            label: 'Support',
-                            count: supportCount,
-                            isActive: isSupported,
-                            activeColor: AppColors.urgent,
-                            onTap: () {
-                              if (currentUser != null && postId.isNotEmpty) {
-                                ref.read(postControllerProvider.notifier).toggleSupport(postId, currentUser.id);
-                              }
-                            },
-                          ),
-                          _buildAction(
-                            icon: Icons.chat_bubble_outline_rounded,
-                            label: 'Comment',
-                            count: 0,
-                            onTap: () => _showCommentsBottomSheet(context, postId),
-                          ),
-                          _buildAction(
                             icon: Icons.share_outlined,
                             label: 'Share',
                             count: 0,
@@ -498,7 +476,7 @@ class _PostCardState extends ConsumerState<PostCard>
           ),
           ElevatedButton(
             onPressed: () {
-              ref.read(postControllerProvider.notifier).deletePost(postId);
+              ref.read(postControllerProvider.notifier).deletePost(postId, widget.post['type'] ?? 'lost');
               Navigator.pop(context);
             },
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
@@ -509,180 +487,4 @@ class _PostCardState extends ConsumerState<PostCard>
     );
   }
 
-  void _showCommentsBottomSheet(BuildContext context, String postId) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => DraggableScrollableSheet(
-        initialChildSize: 0.75,
-        minChildSize: 0.5,
-        maxChildSize: 0.95,
-        builder: (context, scrollController) => Container(
-          decoration: BoxDecoration(
-            color: Theme.of(context).scaffoldBackgroundColor,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-          child: Column(
-            children: [
-              Container(
-                width: 40,
-                height: 4,
-                margin: const EdgeInsets.symmetric(vertical: 12),
-                decoration: BoxDecoration(
-                  color: AppColors.border,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const Text('Comments', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-              const Divider(height: 1),
-              Expanded(
-                child: Consumer(
-                  builder: (context, ref, child) {
-                    final commentsAsync = ref.watch(commentsProvider(postId));
-                    return commentsAsync.when(
-                      data: (comments) {
-                        if (comments.isEmpty) {
-                          return Center(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(Icons.chat_bubble_outline_rounded, size: 48, color: AppColors.textTertiary),
-                                const SizedBox(height: 12),
-                                const Text('No comments yet.', style: TextStyle(color: AppColors.textSecondary)),
-                              ],
-                            ),
-                          );
-                        }
-                        
-                        return ListView.builder(
-                          key: const PageStorageKey<String>('comments_list'),
-                          controller: scrollController,
-                          padding: const EdgeInsets.all(16),
-                          itemCount: comments.length,
-                          itemBuilder: (context, index) {
-                            final comment = comments[index];
-                            final commentDate = DateTime.tryParse(comment['created_at'] ?? '');
-                            return Padding(
-                              padding: const EdgeInsets.only(bottom: 12),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  CircleAvatar(
-                                    radius: 16,
-                                    backgroundColor: AppColors.primary.withValues(alpha: 0.1),
-                                    child: const Icon(Icons.person, size: 14, color: AppColors.primary),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Container(
-                                      padding: const EdgeInsets.all(12),
-                                      decoration: BoxDecoration(
-                                        color: Theme.of(context).cardColor,
-                                        borderRadius: BorderRadius.circular(14),
-                                      ),
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(comment['text'] ?? '', style: const TextStyle(fontSize: 14)),
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            commentDate != null
-                                                ? DateFormat('MMM dd, hh:mm a').format(commentDate)
-                                                : 'Recently',
-                                            style: const TextStyle(fontSize: 11, color: AppColors.textTertiary),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
-                        );
-                      },
-                      loading: () => const Center(child: CircularProgressIndicator()),
-                      error: (err, stack) => Center(child: Text('Error: $err')),
-                    );
-                  },
-                ),
-              ),
-              _CommentInputField(postId: postId),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CommentInputField extends ConsumerStatefulWidget {
-  final String postId;
-  const _CommentInputField({required this.postId});
-
-  @override
-  ConsumerState<_CommentInputField> createState() => _CommentInputFieldState();
-}
-
-class _CommentInputFieldState extends ConsumerState<_CommentInputField> {
-  final _controller = TextEditingController();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-      decoration: BoxDecoration(
-        color: Theme.of(context).scaffoldBackgroundColor,
-        border: Border(
-          top: BorderSide(color: Theme.of(context).dividerColor.withValues(alpha: 0.5)),
-        ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: TextField(
-              controller: _controller,
-              decoration: InputDecoration(
-                hintText: 'Add a comment...',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(24),
-                  borderSide: BorderSide.none,
-                ),
-                filled: true,
-                fillColor: Theme.of(context).cardColor,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            decoration: BoxDecoration(
-              gradient: AppColors.primaryGradient,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: IconButton(
-              onPressed: () {
-                if (_controller.text.trim().isNotEmpty) {
-                  ref.read(postControllerProvider.notifier).addComment(
-                        postId: widget.postId,
-                        text: _controller.text.trim(),
-                      );
-                  _controller.clear();
-                }
-              },
-              icon: const Icon(Icons.send_rounded, color: Colors.white, size: 18),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }

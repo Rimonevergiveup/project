@@ -81,6 +81,7 @@ def store_face_embedding(post_id: str, face_embedding: list, nlp_keywords: list,
         'location': user_data.get('location'),
         'phone': user_data.get('phone'),
         'description': user_data.get('description'),
+        'status': user_data.get('status'),
     }
     
     for key, value in optional_fields.items():

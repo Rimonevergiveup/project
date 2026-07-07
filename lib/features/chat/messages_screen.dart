@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:finder/theme/app_theme.dart';
-import 'package:finder/features/post/post_controller.dart';
 import 'package:finder/features/feed/match_detail_screen.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+final matchesProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  return []; // Mock for now until API is ready
+});
 
 class MessagesScreen extends ConsumerWidget {
   const MessagesScreen({super.key});
@@ -55,7 +58,7 @@ class MessagesScreen extends ConsumerWidget {
           return ListView.separated(
             padding: const EdgeInsets.all(8),
             itemCount: matches.length,
-            separatorBuilder: (_, __) => const Divider(height: 1),
+            separatorBuilder: (context, index) => const Divider(height: 1),
             itemBuilder: (context, index) {
               final match = matches[index];
               return _buildMatchTile(context, match);

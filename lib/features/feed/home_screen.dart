@@ -1,19 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:finder/theme/app_theme.dart';
-import 'package:finder/shared/post_card.dart';
 import 'package:finder/features/post/post_controller.dart';
 import 'package:finder/features/search/search_screen.dart';
 import 'package:finder/features/post/post_selection_screen.dart';
 import 'package:finder/features/chat/messages_screen.dart';
 import 'package:finder/features/auth/profile_screen.dart';
 import 'package:finder/features/feed/notification_screen.dart';
-import 'package:finder/features/feed/home_screen.dart';
 import 'package:finder/shared/widgets/floating_nav_bar.dart';
-
+import 'package:finder/shared/post_card.dart';
 import 'package:finder/shared/widgets/skeleton_loader.dart';
-import 'package:finder/shared/document_card.dart';
-import 'package:finder/core/localization/app_localizations.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -102,30 +98,19 @@ class HomeFeedContent extends ConsumerStatefulWidget {
   ConsumerState<HomeFeedContent> createState() => _HomeFeedContentState();
 }
 
-class _HomeFeedContentState extends ConsumerState<HomeFeedContent>
-    with SingleTickerProviderStateMixin {
-  late TabController _tabController;
-
-  @override
-  void initState() {
-    super.initState();
-    _tabController = TabController(length: 2, vsync: this);
-  }
-
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
-  }
-
+class _HomeFeedContentState extends ConsumerState<HomeFeedContent> {
   @override
   Widget build(BuildContext context) {
     final postsAsync = ref.watch(postsProvider);
     final selectedFilter = ref.watch(filterProvider);
-    final unreadCount = ref.watch(unreadCountProvider);
+    final unreadCount = ref.watch(unreadCountProvider).value ?? 0;
 
     return Scaffold(
-      body: NestedScrollView(
+      body: RefreshIndicator(
+        onRefresh: () async {
+          ref.invalidate(postsProvider);
+        },
+        child: NestedScrollView(
         headerSliverBuilder: (context, innerBoxIsScrolled) {
           return [
             SliverAppBar(
@@ -247,38 +232,14 @@ class _HomeFeedContentState extends ConsumerState<HomeFeedContent>
                       ],
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  TabBar(
-                    controller: _tabController,
-                    tabs: const [
-                      Tab(text: 'People'),
-                      Tab(text: 'Documents'),
-                    ],
-                    labelColor: AppColors.primary,
-                    unselectedLabelColor: AppColors.textSecondary,
-                    indicatorColor: AppColors.primary,
-                    indicatorSize: TabBarIndicatorSize.label,
-                    dividerColor: Colors.transparent,
-                    labelStyle: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 15,
-                    ),
-                    indicatorWeight: 3,
-                    indicatorPadding: const EdgeInsets.symmetric(horizontal: 20),
-                  ),
                   const SizedBox(height: 8),
                 ],
               ),
             ),
           ];
         },
-        body: TabBarView(
-          controller: _tabController,
-          children: [
-            _buildPeopleFeed(context, ref, postsAsync),
-            _buildDocumentsFeed(context, ref),
-          ],
-        ),
+        body: _buildPeopleFeed(context, ref, postsAsync),
+      ),
       ),
     );
   }
@@ -332,36 +293,6 @@ class _HomeFeedContentState extends ConsumerState<HomeFeedContent>
           ],
         ),
       ),
-    );
-  }
-
-  Widget _buildDocumentsFeed(BuildContext context, WidgetRef ref) {
-    final docsAsync = ref.watch(documentsProvider);
-    return docsAsync.when(
-      data: (docs) {
-        if (docs.isEmpty) {
-          return _buildEmptyState(
-            Icons.description_outlined,
-            'No documents reported yet',
-            'Post found or lost IDs and cards here',
-          );
-        }
-        return CustomScrollView(
-          slivers: [
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(16, 0, 16, MediaQuery.of(context).viewPadding.bottom + 80),
-              sliver: SliverList(
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) => DocumentCard(doc: docs[index]),
-                  childCount: docs.length,
-                ),
-              ),
-            ),
-          ],
-        );
-      },
-      loading: () => SkeletonLoader.list(context: context, itemCount: 2),
-      error: (err, stack) => Center(child: Text('Error: $err')),
     );
   }
 

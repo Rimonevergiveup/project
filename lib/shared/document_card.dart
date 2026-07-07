@@ -7,7 +7,6 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:finder/features/post/post_controller.dart';
 import 'package:finder/features/auth/auth_controller.dart';
-import 'package:finder/features/post/comments_sheet.dart';
 import 'package:finder/core/localization/app_localizations.dart';
 
 class DocumentCard extends ConsumerStatefulWidget {
@@ -47,11 +46,6 @@ class _DocumentCardState extends ConsumerState<DocumentCard> {
     final description = widget.doc['description'] ?? '';
     final phone = widget.doc['phone'] ?? '';
     final imageUrl = widget.doc['imageUrl'];
-
-    // Support/Like status
-    final supporters = List<String>.from(widget.doc['supporters'] ?? []);
-    final supportCount = widget.doc['supportCount'] ?? 0;
-    final isSupported = user != null && supporters.contains(user.id);
 
     final timeAgo = _getTimeAgo(widget.doc['createdAt']?.toString());
 
@@ -237,24 +231,6 @@ class _DocumentCardState extends ConsumerState<DocumentCard> {
                   child: Row(
                     children: [
                       _buildAction(
-                        icon: isSupported ? Icons.favorite : Icons.favorite_border_rounded,
-                        label: 'Support',
-                        count: supportCount,
-                        isActive: isSupported,
-                        activeColor: AppColors.urgent,
-                        onTap: () {
-                          if (user != null) {
-                            ref.read(postControllerProvider.notifier).toggleDocumentSupport(docId, user.id);
-                          }
-                        },
-                      ),
-                      _buildAction(
-                        icon: Icons.chat_bubble_outline_rounded,
-                        label: 'Comment',
-                        count: 0,
-                        onTap: () => _showComments(context, docId),
-                      ),
-                      _buildAction(
                         icon: Icons.share_outlined,
                         label: 'Share',
                         count: 0,
@@ -338,15 +314,6 @@ class _DocumentCardState extends ConsumerState<DocumentCard> {
     );
   }
 
-  void _showComments(BuildContext context, String docId) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => CommentsSheet(id: docId, isDocument: true),
-    );
-  }
-
   void _showDeleteConfirmation(BuildContext context, WidgetRef ref, String docId) {
     showDialog(
       context: context,
@@ -361,7 +328,7 @@ class _DocumentCardState extends ConsumerState<DocumentCard> {
           ),
           ElevatedButton(
             onPressed: () {
-              ref.read(postControllerProvider.notifier).deleteDocument(docId);
+              ref.read(postControllerProvider.notifier).deletePost(docId, widget.doc['type'] ?? 'found');
               Navigator.pop(context);
             },
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),

@@ -5,6 +5,11 @@ import 'dart:typed_data';
 import 'package:finder/theme/app_theme.dart';
 import 'package:finder/features/post/post_controller.dart';
 import 'package:finder/core/localization/app_localizations.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
+import 'package:http_parser/http_parser.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:finder/core/network/api_constants.dart';
 
 class ReportDocumentScreen extends ConsumerStatefulWidget {
   final String type; // 'lost' or 'found'
@@ -27,6 +32,7 @@ class _ReportDocumentScreenState extends ConsumerState<ReportDocumentScreen> {
 
   Uint8List? _imageBytes;
   String _selectedDocType = 'nid';
+  bool _isOcrLoading = false;
 
   final List<Map<String, String>> _docTypes = [
     {'value': 'nid', 'label': 'National ID (NID)'},
@@ -66,6 +72,71 @@ class _ReportDocumentScreenState extends ConsumerState<ReportDocumentScreen> {
     }
   }
 
+  Future<void> _runOCRAutoFill() async {
+    if (_imageBytes == null) return;
+    setState(() => _isOcrLoading = true);
+
+    try {
+      final backendUrl = ApiConstants.baseUrl;
+      final request = http.MultipartRequest('POST', Uri.parse('$backendUrl/api/ocr/extract'));
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          'file',
+          _imageBytes!,
+          filename: 'document_scan.jpg',
+          contentType: MediaType('image', 'jpeg'),
+        ),
+      );
+
+      final streamedResponse = await request.send();
+      final response = await http.Response.fromStream(streamedResponse);
+
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        
+        setState(() {
+          if (data['name'] != null && data['name'].toString().isNotEmpty) {
+            _ownerNameController.text = data['name'];
+          }
+          if (data['nid'] != null && data['nid'].toString().isNotEmpty) {
+            _docNumberController.text = data['nid'];
+          }
+          if (data['address'] != null && data['address'].toString().isNotEmpty) {
+            _locationController.text = data['address'];
+          }
+          if (data['dob'] != null && data['dob'].toString().isNotEmpty) {
+            _dateController.text = data['dob'];
+          }
+        });
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('✨ Form auto-filled successfully!'),
+              backgroundColor: AppColors.success,
+            ),
+          );
+        }
+      } else {
+        throw Exception('Server returned status: ${response.statusCode}');
+      }
+    } catch (e) {
+      debugPrint('OCR extraction error: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('OCR extraction failed: $e'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isOcrLoading = false);
+      }
+    }
+  }
+
   Future<void> _submitForm() async {
     final l10n = AppLocalizations.of(context)!;
     if (!_formKey.currentState!.validate()) return;
@@ -80,7 +151,8 @@ class _ReportDocumentScreenState extends ConsumerState<ReportDocumentScreen> {
       return;
     }
 
-    await ref.read(postControllerProvider.notifier).createDocumentPost(
+    try {
+      await ref.read(postControllerProvider.notifier).createDocumentPost(
       type: widget.type,
       docType: _selectedDocType,
       ownerName: _ownerNameController.text.trim(),
@@ -89,30 +161,30 @@ class _ReportDocumentScreenState extends ConsumerState<ReportDocumentScreen> {
       date: _dateController.text.trim(),
       phone: _phoneController.text.trim(),
       description: _descriptionController.text.trim(),
-      imageBytes: _imageBytes,
+      imageBytes: _imageBytes ?? Uint8List(0),
     );
 
     if (mounted) {
-      final state = ref.read(postControllerProvider);
-      if (state.hasError) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            widget.type == 'lost'
+                ? 'Lost document report submitted! AI will search for matches.'
+                : 'Found document report submitted! AI will search for the owner.',
+          ),
+          backgroundColor: AppColors.success,
+        ),
+      );
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    }
+    } catch (e) {
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error: ${state.error}'),
+            content: Text('Error: $e'),
             backgroundColor: AppColors.error,
           ),
         );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              widget.type == 'lost'
-                  ? 'Lost document report submitted! AI will search for matches.'
-                  : 'Found document report submitted! AI will search for the owner.',
-            ),
-            backgroundColor: AppColors.success,
-          ),
-        );
-        Navigator.of(context).popUntil((route) => route.isFirst);
       }
     }
   }
@@ -226,6 +298,31 @@ class _ReportDocumentScreenState extends ConsumerState<ReportDocumentScreen> {
                       ),
               ),
             ),
+            if (_imageBytes != null) ...[
+              const SizedBox(height: 12),
+              Center(
+                child: SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: _isOcrLoading ? null : _runOCRAutoFill,
+                    icon: _isOcrLoading
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          )
+                        : const Icon(Icons.auto_awesome, size: 18),
+                    label: Text(_isOcrLoading ? 'Extracting Details with AI...' : 'AI Auto-fill Form'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 24),
 
             // 2. Document Details

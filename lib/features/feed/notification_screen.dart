@@ -1,27 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:finder/theme/app_theme.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:finder/features/auth/auth_controller.dart';
 import 'package:finder/features/feed/match_detail_screen.dart';
+import 'package:finder/features/feed/notification_repository.dart';
 import 'package:intl/intl.dart';
 
-final notificationsProvider = StreamProvider<List<Map<String, dynamic>>>((ref) {
-  final user = ref.watch(authControllerProvider).value;
-  if (user == null) return Stream.value([]);
-
-  return Supabase.instance.client
-      .from('notifications')
-      .stream(primaryKey: ['id'])
-      .eq('user_id', user.id)
-      .order('createdAt', ascending: false)
-      .map((snapshot) => snapshot.toList());
+final notificationRepoProvider = Provider<NotificationRepository>((ref) {
+  return NotificationRepository();
 });
 
-// Unread count provider
-final unreadCountProvider = Provider<int>((ref) {
-  final notifications = ref.watch(notificationsProvider).value ?? [];
-  return notifications.where((n) => n['is_read'] != true).length;
+final notificationsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  final repo = ref.watch(notificationRepoProvider);
+  return repo.getNotifications(limit: 100);
+});
+
+final unreadCountProvider = FutureProvider<int>((ref) async {
+  final repo = ref.watch(notificationRepoProvider);
+  return repo.getUnreadCount();
 });
 
 class NotificationScreen extends ConsumerWidget {
@@ -41,49 +36,81 @@ class NotificationScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: notificationsAsync.when(
-        data: (notifications) {
-          if (notifications.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
+      body: RefreshIndicator(
+        onRefresh: () async {
+          ref.invalidate(notificationsProvider);
+          ref.invalidate(unreadCountProvider);
+        },
+        child: notificationsAsync.when(
+          data: (notifications) {
+            if (notifications.isEmpty) {
+              return ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
                 children: [
-                  Icon(
-                    Icons.notifications_off_outlined,
-                    size: 60,
-                    color: AppColors.secondary.withValues(alpha: 0.5),
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'No notifications yet',
-                    style: TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 16,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'You\'ll be notified when AI finds a match',
-                    style: TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 13,
+                  SizedBox(
+                    height: MediaQuery.of(context).size.height * 0.7,
+                    child: Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            Icons.notifications_off_outlined,
+                            size: 60,
+                            color: AppColors.secondary.withValues(alpha: 0.5),
+                          ),
+                          const SizedBox(height: 16),
+                          const Text(
+                            'No notifications yet',
+                            style: TextStyle(
+                              color: AppColors.textSecondary,
+                              fontSize: 16,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            'You\'ll be notified when AI finds a match',
+                            style: TextStyle(
+                              color: AppColors.textSecondary,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],
-              ),
+              );
+            }
+            return ListView.separated(
+              physics: const AlwaysScrollableScrollPhysics(),
+              itemCount: notifications.length,
+              separatorBuilder: (context, index) => const Divider(height: 1),
+              itemBuilder: (context, index) {
+                final notification = notifications[index];
+                return _buildNotificationTile(context, ref, notification);
+              },
             );
-          }
-          return ListView.separated(
-            itemCount: notifications.length,
-            separatorBuilder: (_, __) => const Divider(height: 1),
-            itemBuilder: (context, index) {
-              final notification = notifications[index];
-              return _buildNotificationTile(context, ref, notification);
-            },
-          );
-        },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, stack) => Center(child: Text('Error: $err')),
+          },
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (err, stack) => Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.error_outline_rounded, size: 48, color: AppColors.error),
+                const SizedBox(height: 12),
+                Text('Failed to load notifications: $err'),
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: () {
+                    ref.invalidate(notificationsProvider);
+                    ref.invalidate(unreadCountProvider);
+                  },
+                  child: const Text('Try Again'),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -93,7 +120,7 @@ class NotificationScreen extends ConsumerWidget {
     WidgetRef ref,
     Map<String, dynamic> notification,
   ) {
-    final createdAt = notification['createdAt'];
+    final createdAt = notification['created_at'];
     DateTime? date;
     if (createdAt is String) {
       date = DateTime.tryParse(createdAt);
@@ -103,8 +130,8 @@ class NotificationScreen extends ConsumerWidget {
         : 'Just now';
 
     final isRead = notification['is_read'] == true;
-    final data = notification['data'] as Map<String, dynamic>?;
-    final notifType = data?['type'] ?? '';
+    final data = notification['metadata'] as Map<String, dynamic>? ?? {};
+    final notifType = notification['type'] ?? '';
     final isMatch = notifType == 'match_found' || notifType == 'document_match';
     final isConfirmed = notifType == 'match_confirmed';
     final isRejected = notifType == 'match_rejected';
@@ -114,7 +141,7 @@ class NotificationScreen extends ConsumerWidget {
     IconData icon;
     Color iconColor;
     if (isMatch) {
-      icon = data?['match_type'] == 'document'
+      icon = data['match_type'] == 'document'
           ? Icons.description
           : Icons.face_retouching_natural;
       iconColor = const Color(0xFFF39C12);
@@ -133,7 +160,7 @@ class NotificationScreen extends ConsumerWidget {
     }
 
     // Match score badge
-    final matchScore = data?['match_score'] as num?;
+    final matchScore = data['match_score'] as num?;
     final scorePercent = matchScore != null ? (matchScore * 100).toInt() : null;
 
     return Container(
@@ -170,7 +197,7 @@ class NotificationScreen extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              notification['body'] ?? '',
+              notification['message'] ?? '',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
@@ -212,10 +239,10 @@ class NotificationScreen extends ConsumerWidget {
             : null,
         onTap: () {
           // Mark as read
-          _markAsRead(notification['id']);
+          _markAsRead(ref, notification['id']);
 
           // Navigate to match details if applicable
-          if (data != null && (isMatch || isConfirmed || isContactShared)) {
+          if (data.isNotEmpty && (isMatch || isConfirmed || isContactShared)) {
             Navigator.push(
               context,
               MaterialPageRoute(
@@ -235,29 +262,21 @@ class NotificationScreen extends ConsumerWidget {
     return AppColors.error;
   }
 
-  void _markAsRead(String notificationId) {
+  Future<void> _markAsRead(WidgetRef ref, String notificationId) async {
     try {
-      Supabase.instance.client
-          .from('notifications')
-          .update({'is_read': true})
-          .eq('id', notificationId)
-          .then((_) {});
+      await ref.read(notificationRepoProvider).markAsRead(notificationId);
+      ref.invalidate(notificationsProvider);
+      ref.invalidate(unreadCountProvider);
     } catch (e) {
       debugPrint('Failed to mark as read: $e');
     }
   }
 
-  void _markAllAsRead(WidgetRef ref) {
-    final user = ref.read(authControllerProvider).value;
-    if (user == null) return;
-
+  Future<void> _markAllAsRead(WidgetRef ref) async {
     try {
-      Supabase.instance.client
-          .from('notifications')
-          .update({'is_read': true})
-          .eq('user_id', user.id)
-          .eq('is_read', false)
-          .then((_) {});
+      await ref.read(notificationRepoProvider).markAllAsRead();
+      ref.invalidate(notificationsProvider);
+      ref.invalidate(unreadCountProvider);
     } catch (e) {
       debugPrint('Failed to mark all as read: $e');
     }

@@ -63,7 +63,7 @@ app = FastAPI(
 # Enable CORS for Flutter app
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -706,9 +706,41 @@ async def search_document(request: DocumentSearchRequest):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Document search failed: {str(e)}")
 
+
+# ============================================================
+# OCR & Suspicious Post Detection Endpoints
+# ============================================================
+
+class PostCheckRequest(BaseModel):
+    text: str
+
+@app.post("/api/ocr/extract")
+async def api_ocr_extract(file: UploadFile = File(...)):
+    """Synchronously extract Name, NID/Doc number, DOB, and Address from document image"""
+    try:
+        contents = await file.read()
+        extracted = ai_processor.extract_ocr_from_file_bytes(contents)
+        return extracted
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"OCR extraction failed: {str(e)}")
+
+@app.post("/api/post/check")
+async def api_post_check(request: PostCheckRequest):
+    """Check post text for suspicious activity and return prediction"""
+    try:
+        prediction, score, review_required = ai_processor.predict_suspicious(request.text)
+        return {
+            "prediction": prediction,
+            "score": score,
+            "review_required": review_required
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Suspicious check failed: {str(e)}")
+
 # ============================================================
 # NLP Test Endpoint
 # ============================================================
+
 
 @app.post("/test-nlp")
 async def test_nlp(text: str):

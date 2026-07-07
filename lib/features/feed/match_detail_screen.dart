@@ -3,6 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:finder/theme/app_theme.dart';
 import 'package:finder/features/auth/auth_controller.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:finder/features/feed/match_repository.dart';
+
+final matchRepoProvider = Provider<MatchRepository>((ref) {
+  return MatchRepository();
+});
 
 class MatchDetailScreen extends ConsumerStatefulWidget {
   final Map<String, dynamic> notificationData;
@@ -341,26 +346,43 @@ class _MatchDetailScreenState extends ConsumerState<MatchDetailScreen> {
     final user = ref.read(authControllerProvider).value;
     if (user == null) return;
 
-    // We need the match_id from notification data, but we may only have post IDs
-    // For now, show success message
+    final matchId = data['match_id'] ?? data['id'];
+    if (matchId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Error: Match ID is missing'), backgroundColor: AppColors.error),
+      );
+      return;
+    }
+
     setState(() => _isLoading = true);
 
     try {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            response == 'confirmed'
-                ? '✅ Match confirmed! Contact info has been shared.'
-                : '❌ Match declined.',
+      final repo = ref.read(matchRepoProvider);
+      if (response == 'confirmed') {
+        await repo.confirmMatch(matchId.toString());
+      } else {
+        await repo.rejectMatch(matchId.toString());
+      }
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              response == 'confirmed'
+                  ? '✅ Match confirmed! Contact info has been shared.'
+                  : '❌ Match declined.',
+            ),
+            backgroundColor: response == 'confirmed' ? AppColors.success : AppColors.error,
           ),
-          backgroundColor: response == 'confirmed' ? AppColors.success : AppColors.error,
-        ),
-      );
-      if (mounted) Navigator.pop(context);
+        );
+        Navigator.pop(context);
+      }
     } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: $e'), backgroundColor: AppColors.error),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: $e'), backgroundColor: AppColors.error),
+        );
+      }
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }

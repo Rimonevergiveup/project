@@ -63,7 +63,7 @@ class ProfileScreen extends ConsumerWidget {
                 children: [
                   const Icon(Icons.error_outline, size: 64, color: AppColors.error),
                   const SizedBox(height: 16),
-                  Text(AppLocalizations.of(context)!.translate('user_not_found') ?? 'User data not found'),
+                  Text(AppLocalizations.of(context)!.translate('user_not_found')),
                   const SizedBox(height: 24),
                   ElevatedButton(
                     onPressed: () => ref.read(authControllerProvider.notifier).signOut(),
@@ -235,7 +235,7 @@ class ProfileScreen extends ConsumerWidget {
                       const SizedBox(height: 30),
                       
                       // Contact Section
-                      _buildSectionHeader(context, AppLocalizations.of(context)!.translate('contact_info') ?? 'Contact Info', onAction: () {
+                      _buildSectionHeader(context, AppLocalizations.of(context)!.translate('contact_info'), onAction: () {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
@@ -260,7 +260,7 @@ class ProfileScreen extends ConsumerWidget {
                       const SizedBox(height: 30),
                       
                       // Posts Section
-                      _buildSectionHeader(context, AppLocalizations.of(context)!.translate('my_posts') ?? 'My Posts'),
+                      _buildSectionHeader(context, AppLocalizations.of(context)!.translate('my_posts')),
                       const SizedBox(height: 12),
                       _buildPremiumClickableTile(
                         context,
@@ -289,7 +289,7 @@ class ProfileScreen extends ConsumerWidget {
                           onPressed: () => ref.read(authControllerProvider.notifier).signOut(),
                           icon: const Icon(Icons.logout_rounded, color: AppColors.error),
                           label: Text(
-                            AppLocalizations.of(context)!.translate('logout') ?? 'Logout',
+                            AppLocalizations.of(context)!.translate('logout'),
                             style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.bold),
                           ),
                           style: TextButton.styleFrom(
