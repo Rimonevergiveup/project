@@ -7,6 +7,7 @@ import 'package:finder/features/post/post_selection_screen.dart';
 import 'package:finder/features/chat/messages_screen.dart';
 import 'package:finder/features/auth/profile_screen.dart';
 import 'package:finder/features/feed/notification_screen.dart';
+import 'package:finder/features/feed/notification_provider.dart';
 import 'package:finder/shared/widgets/floating_nav_bar.dart';
 import 'package:finder/shared/post_card.dart';
 import 'package:finder/shared/widgets/skeleton_loader.dart';
@@ -103,7 +104,8 @@ class _HomeFeedContentState extends ConsumerState<HomeFeedContent> {
   Widget build(BuildContext context) {
     final postsAsync = ref.watch(postsProvider);
     final selectedFilter = ref.watch(filterProvider);
-    final unreadCount = ref.watch(unreadCountProvider).value ?? 0;
+    final notificationState = ref.watch(notificationProvider);
+    final unreadCount = notificationState.value?.unreadCount ?? 0;
 
     return Scaffold(
       body: RefreshIndicator(

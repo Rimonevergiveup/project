@@ -95,7 +95,8 @@ create table if not exists public.posts (
   face_embedding vector(512),
   nlp_keywords text[],
   ai_processed boolean default false,
-  ai_processed_at timestamp with time zone
+  ai_processed_at timestamp with time zone,
+  deleted_at timestamp with time zone
 );
 
 -- 5. Enable RLS for posts
@@ -324,7 +325,8 @@ create table if not exists public.documents (
   nlp_keywords text[],
   ai_processed boolean default false,
   ai_processed_at timestamp with time zone,
-  status text default 'published'
+  status text default 'published',
+  deleted_at timestamp with time zone
 );
 
 -- Enable RLS for documents
@@ -462,6 +464,151 @@ BEGIN
     WHERE table_schema='public' AND table_name='documents' AND column_name='status'
   ) THEN
     ALTER TABLE public.documents ADD COLUMN status text default 'published';
+  END IF;
+END
+$$;
+
+-- =====================================================
+-- PETS UPDATES
+-- =====================================================
+
+-- 14. Create pets table
+create table if not exists public.pets (
+  id uuid default gen_random_uuid() primary key,
+  type text not null, -- lost / found
+  name text,
+  pet_type text not null, -- dog, cat, bird, etc.
+  breed text,
+  color text,
+  gender text,
+  location text not null,
+  date text,
+  phone text,
+  description text,
+  "imageUrl" text,
+  "authorId" uuid references auth.users not null,
+  "supportCount" integer default 0,
+  supporters text[] default array[]::text[],
+  "createdAt" timestamp with time zone default timezone('utc'::text, now()) not null,
+  nlp_keywords text[],
+  ai_processed boolean default false,
+  ai_processed_at timestamp with time zone,
+  status text default 'published',
+  deleted_at timestamp with time zone
+);
+
+-- Enable RLS for pets
+alter table public.pets enable row level security;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_policy p
+    JOIN pg_catalog.pg_class c ON p.polrelid = c.oid
+    JOIN pg_catalog.pg_namespace n ON c.relnamespace = n.oid
+    WHERE n.nspname = 'public'
+      AND c.relname = 'pets'
+      AND p.polname = 'Anyone can read pets'
+  ) THEN
+    CREATE POLICY "Anyone can read pets"
+      ON public.pets
+      FOR SELECT
+      USING (true);
+  END IF;
+END
+$$;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_policy p
+    JOIN pg_catalog.pg_class c ON p.polrelid = c.oid
+    JOIN pg_catalog.pg_namespace n ON c.relnamespace = n.oid
+    WHERE n.nspname = 'public'
+      AND c.relname = 'pets'
+      AND p.polname = 'Authenticated users can create pets'
+  ) THEN
+    CREATE POLICY "Authenticated users can create pets"
+      ON public.pets
+      FOR INSERT
+      TO authenticated
+      WITH CHECK ((auth.jwt() ->> 'role') = 'authenticated' OR auth.role() = 'authenticated');
+  END IF;
+END
+$$;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_policy p
+    JOIN pg_catalog.pg_class c ON p.polrelid = c.oid
+    JOIN pg_catalog.pg_namespace n ON c.relnamespace = n.oid
+    WHERE n.nspname = 'public'
+      AND c.relname = 'pets'
+      AND p.polname = 'Authors can update pets'
+  ) THEN
+    CREATE POLICY "Authors can update pets"
+      ON public.pets
+      FOR UPDATE
+      TO authenticated
+      USING ((SELECT auth.uid()) = "authorId");
+  END IF;
+END
+$$;
+
+-- 15. Create pet_matches table
+create table if not exists public.pet_matches (
+  id uuid default gen_random_uuid() primary key,
+  pet_id_1 uuid references public.pets(id) not null,
+  pet_id_2 uuid references public.pets(id) not null,
+  user_id_1 uuid references auth.users not null,
+  user_id_2 uuid references auth.users,
+  match_score float not null,
+  nlp_similarity float,
+  status text default 'pending',
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null,
+  unique(pet_id_1, pet_id_2)
+);
+
+-- Enable RLS for pet_matches
+alter table public.pet_matches enable row level security;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_policy p
+    JOIN pg_catalog.pg_class c ON p.polrelid = c.oid
+    JOIN pg_catalog.pg_namespace n ON c.relnamespace = n.oid
+    WHERE n.nspname = 'public'
+      AND c.relname = 'pet_matches'
+      AND p.polname = 'Users can view their own pet matches'
+  ) THEN
+    CREATE POLICY "Users can view their own pet matches"
+      ON public.pet_matches
+      FOR SELECT
+      TO authenticated
+      USING (user_id_1 = auth.uid() or user_id_2 = auth.uid());
+  END IF;
+END
+$$;
+
+-- Service role can manage all pet matches (for AI backend)
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_catalog.pg_policy p
+    JOIN pg_catalog.pg_class c ON p.polrelid = c.oid
+    JOIN pg_catalog.pg_namespace n ON c.relnamespace = n.oid
+    WHERE n.nspname = 'public'
+      AND c.relname = 'pet_matches'
+      AND p.polname = 'Service role can manage pet matches'
+  ) THEN
+    CREATE POLICY "Service role can manage pet matches"
+      ON public.pet_matches
+      FOR ALL
+      TO service_role
+      USING (true)
+      WITH CHECK (true);
   END IF;
 END
 $$;

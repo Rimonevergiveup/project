@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:finder/theme/app_theme.dart';
 import 'package:finder/features/post/report_person_screen.dart';
 import 'package:finder/features/post/report_document_screen.dart';
+import 'package:finder/features/post/report_pet_screen.dart';
 import 'package:finder/core/localization/app_localizations.dart';
 
 class PostSelectionScreen extends StatelessWidget {
@@ -99,6 +100,38 @@ class PostSelectionScreen extends StatelessWidget {
                   context,
                   MaterialPageRoute(
                     builder: (context) => const ReportDocumentScreen(type: 'found'),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 24),
+
+              // Section: Pets
+              _buildSectionHeader(l10n?.translate('pet') ?? 'Pet'),
+              const SizedBox(height: 12),
+              _buildOptionCard(
+                context,
+                l10n?.translate('report_lost_pet') ?? 'Report Lost Pet',
+                l10n?.translate('report_lost_pet_desc') ?? 'Lost a pet',
+                Icons.pets,
+                const Color(0xFFFDCB6E),
+                () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const ReportPetScreen(type: 'lost'),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              _buildOptionCard(
+                context,
+                l10n?.translate('report_found_pet') ?? 'Report Found Pet',
+                l10n?.translate('report_found_pet_desc') ?? 'Found a stray pet',
+                Icons.pets_outlined,
+                const Color(0xFF00CEC9),
+                () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => const ReportPetScreen(type: 'found'),
                   ),
                 ),
               ),

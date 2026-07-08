@@ -328,7 +328,7 @@ class _DocumentCardState extends ConsumerState<DocumentCard> {
           ),
           ElevatedButton(
             onPressed: () {
-              ref.read(postControllerProvider.notifier).deletePost(docId, widget.doc['type'] ?? 'found');
+              ref.read(postControllerProvider.notifier).deletePost(docId, widget.doc['type'] ?? 'found', itemType: 'document');
               Navigator.pop(context);
             },
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),

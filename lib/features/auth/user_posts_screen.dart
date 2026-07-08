@@ -4,7 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:finder/theme/app_theme.dart';
 import 'package:finder/features/auth/auth_controller.dart';
 import 'package:finder/shared/post_card.dart';
-import 'package:finder/shared/document_card.dart'; // Added to show documents
+import 'package:finder/shared/document_card.dart';
+import 'package:finder/shared/pet_card.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 // FIX: Created a new combined provider that fetches BOTH People posts AND Documents
@@ -19,10 +20,11 @@ final userPostsProvider =
   // Local state to hold data from both tables
   List<Map<String, dynamic>> currentPosts = [];
   List<Map<String, dynamic>> currentDocs = [];
+  List<Map<String, dynamic>> currentPets = [];
 
   // Function to merge, filter, sort, and emit the combined list
   void emitCombined() {
-    var combined = [...currentPosts, ...currentDocs];
+    var combined = [...currentPosts, ...currentDocs, ...currentPets];
 
     // Apply Lost/Found filter if selected
     if (typeFilter != null && typeFilter.isNotEmpty) {
@@ -64,6 +66,19 @@ final userPostsProvider =
     currentDocs = data.map((d) {
       d['_itemType'] = 'document';
       return d;
+    }).toList();
+    emitCombined();
+  });
+
+  // 3. Listen to Pets
+  supabase
+      .from('pets')
+      .stream(primaryKey: ['id'])
+      .eq('authorId', user.id)
+      .listen((data) {
+    currentPets = data.map((p) {
+      p['_itemType'] = 'pet';
+      return p;
     }).toList();
     emitCombined();
   });
@@ -126,9 +141,10 @@ class UserPostsScreen extends ConsumerWidget {
             itemCount: posts.length,
             itemBuilder: (context, index) {
               final item = posts[index];
-              // FIX: Check the item type to decide which card to show
               if (item['_itemType'] == 'person') {
                 return PostCard(post: item);
+              } else if (item['_itemType'] == 'pet') {
+                return PetCard(pet: item);
               } else {
                 return DocumentCard(doc: item);
               }

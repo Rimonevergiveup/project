@@ -5,11 +5,9 @@ import 'dart:typed_data';
 import 'package:finder/theme/app_theme.dart';
 import 'package:finder/features/post/post_controller.dart';
 import 'package:finder/core/localization/app_localizations.dart';
-import 'package:http/http.dart' as http;
-import 'dart:convert';
+import 'package:dio/dio.dart' as dio;
+import 'package:finder/core/network/dio_client.dart';
 import 'package:http_parser/http_parser.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:finder/core/network/api_constants.dart';
 
 class ReportDocumentScreen extends ConsumerStatefulWidget {
   final String type; // 'lost' or 'found'
@@ -77,43 +75,48 @@ class _ReportDocumentScreenState extends ConsumerState<ReportDocumentScreen> {
     setState(() => _isOcrLoading = true);
 
     try {
-      final backendUrl = ApiConstants.baseUrl;
-      final request = http.MultipartRequest('POST', Uri.parse('$backendUrl/api/ocr/extract'));
-      request.files.add(
-        http.MultipartFile.fromBytes(
-          'file',
+      final client = DioClient().dio;
+      final formData = dio.FormData.fromMap({
+        'image': dio.MultipartFile.fromBytes(
           _imageBytes!,
           filename: 'document_scan.jpg',
           contentType: MediaType('image', 'jpeg'),
         ),
+      });
+
+      final response = await client.post(
+        '/api/ocr/extract', 
+        data: formData,
+        options: dio.Options(receiveTimeout: const Duration(seconds: 180)),
       );
 
-      final streamedResponse = await request.send();
-      final response = await http.Response.fromStream(streamedResponse);
-
       if (response.statusCode == 200) {
-        final data = json.decode(response.body);
+        final responseData = response.data;
+        // The backend returns { success, confidence, document_type, recognized_fields, missing_fields, warnings }
+        final recognizedFields = responseData['recognized_fields'] as Map<String, dynamic>? ?? {};
+        final missingFields = responseData['missing_fields'] as List<dynamic>? ?? [];
         
         setState(() {
-          if (data['name'] != null && data['name'].toString().isNotEmpty) {
-            _ownerNameController.text = data['name'];
+          final ownerName = recognizedFields['full_name'];
+          if (ownerName != null && ownerName.toString().isNotEmpty) {
+            _ownerNameController.text = ownerName.toString();
           }
-          if (data['nid'] != null && data['nid'].toString().isNotEmpty) {
-            _docNumberController.text = data['nid'];
-          }
-          if (data['address'] != null && data['address'].toString().isNotEmpty) {
-            _locationController.text = data['address'];
-          }
-          if (data['dob'] != null && data['dob'].toString().isNotEmpty) {
-            _dateController.text = data['dob'];
+          final docNumber = recognizedFields['document_number'];
+          if (docNumber != null && docNumber.toString().isNotEmpty) {
+            _docNumberController.text = docNumber.toString();
           }
         });
 
         if (mounted) {
+          final bool hasMissing = missingFields.isNotEmpty;
+          final String message = hasMissing
+              ? '✨ Form partially auto-filled. Please fill missing fields.'
+              : '✨ Form auto-filled successfully!';
+          
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('✨ Form auto-filled successfully!'),
-              backgroundColor: AppColors.success,
+            SnackBar(
+              content: Text(message),
+              backgroundColor: hasMissing ? Colors.orange : AppColors.success,
             ),
           );
         }

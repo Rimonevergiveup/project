@@ -1,22 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:finder/theme/app_theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:finder/features/feed/match_detail_screen.dart';
-import 'package:finder/features/feed/notification_repository.dart';
+import 'package:finder/features/feed/connect_screen.dart';
+import 'package:finder/features/feed/notification_provider.dart';
+import 'package:finder/features/feed/match_repository.dart';
 import 'package:intl/intl.dart';
 
-final notificationRepoProvider = Provider<NotificationRepository>((ref) {
-  return NotificationRepository();
-});
-
-final notificationsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
-  final repo = ref.watch(notificationRepoProvider);
-  return repo.getNotifications(limit: 100);
-});
-
-final unreadCountProvider = FutureProvider<int>((ref) async {
-  final repo = ref.watch(notificationRepoProvider);
-  return repo.getUnreadCount();
+final matchRepoProvider = Provider<MatchRepository>((ref) {
+  return MatchRepository();
 });
 
 class NotificationScreen extends ConsumerWidget {
@@ -24,7 +15,7 @@ class NotificationScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final notificationsAsync = ref.watch(notificationsProvider);
+    final notificationStateAsync = ref.watch(notificationProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -38,11 +29,11 @@ class NotificationScreen extends ConsumerWidget {
       ),
       body: RefreshIndicator(
         onRefresh: () async {
-          ref.invalidate(notificationsProvider);
-          ref.invalidate(unreadCountProvider);
+          await ref.read(notificationProvider.notifier).refresh();
         },
-        child: notificationsAsync.when(
-          data: (notifications) {
+        child: notificationStateAsync.when(
+          data: (state) {
+            final notifications = state.notifications;
             if (notifications.isEmpty) {
               return ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
@@ -102,8 +93,7 @@ class NotificationScreen extends ConsumerWidget {
                 const SizedBox(height: 8),
                 TextButton(
                   onPressed: () {
-                    ref.invalidate(notificationsProvider);
-                    ref.invalidate(unreadCountProvider);
+                    ref.read(notificationProvider.notifier).refresh();
                   },
                   child: const Text('Try Again'),
                 ),
@@ -237,18 +227,49 @@ class NotificationScreen extends ConsumerWidget {
         trailing: isMatch
             ? const Icon(Icons.chevron_right, color: AppColors.secondary)
             : null,
-        onTap: () {
-          // Mark as read
+        onTap: () async {
+          // Mark as read immediately for UX
           _markAsRead(ref, notification['id']);
 
           // Navigate to match details if applicable
           if (data.isNotEmpty && (isMatch || isConfirmed || isContactShared)) {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => MatchDetailScreen(notificationData: data),
+            final matchId = data['match_id'] ?? data['id'];
+            if (matchId == null) return;
+            
+            // Show loading indicator
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Loading match details...'),
+                duration: Duration(milliseconds: 500),
               ),
             );
+
+            try {
+              // Validate match exists on backend
+              await ref.read(matchRepoProvider).getMatch(matchId.toString());
+              
+              // Validation succeeded, push screen
+              final fullMatchData = await ref.read(matchRepoProvider).getMatch(matchId.toString());
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => ConnectScreen(matchData: fullMatchData),
+                  ),
+                );
+              }
+            } catch (e) {
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(e.toString().replaceAll('Exception: ', '')),
+                    backgroundColor: AppColors.error,
+                  ),
+                );
+              }
+            }
           }
         },
       ),
@@ -264,9 +285,7 @@ class NotificationScreen extends ConsumerWidget {
 
   Future<void> _markAsRead(WidgetRef ref, String notificationId) async {
     try {
-      await ref.read(notificationRepoProvider).markAsRead(notificationId);
-      ref.invalidate(notificationsProvider);
-      ref.invalidate(unreadCountProvider);
+      await ref.read(notificationProvider.notifier).markAsRead(notificationId);
     } catch (e) {
       debugPrint('Failed to mark as read: $e');
     }
@@ -274,9 +293,7 @@ class NotificationScreen extends ConsumerWidget {
 
   Future<void> _markAllAsRead(WidgetRef ref) async {
     try {
-      await ref.read(notificationRepoProvider).markAllAsRead();
-      ref.invalidate(notificationsProvider);
-      ref.invalidate(unreadCountProvider);
+      await ref.read(notificationProvider.notifier).markAllAsRead();
     } catch (e) {
       debugPrint('Failed to mark all as read: $e');
     }

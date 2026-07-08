@@ -11,7 +11,7 @@ final postRepositoryProvider = Provider<PostRepository>((ref) {
   return PostRepository();
 });
 
-// Unified feed provider fetching both lost and found from FastAPI
+// Unified feed provider fetching lost/found for People and Documents
 final postsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
   final repo = ref.watch(postRepositoryProvider);
   final filter = ref.watch(filterProvider);
@@ -20,21 +20,47 @@ final postsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
 
   try {
     List<Map<String, dynamic>> allPosts = [];
+    List<Future<List<Map<String, dynamic>>>> requests = [];
+
+    Future<List<Map<String, dynamic>>> fetchSafe(
+      Future<List<Map<String, dynamic>>> Function() fetcher,
+      String itemType,
+      String sourceName,
+    ) async {
+      try {
+        final results = await fetcher();
+        return results.map((p) {
+          if (itemType == 'person') p['postId'] = p['id'];
+          p['_itemType'] = itemType;
+          return p;
+        }).toList();
+      } catch (e) {
+        debugPrint('Failed to fetch from $sourceName repository: $e');
+        return [];
+      }
+    }
 
     if (filter == 'All' || filter == 'Lost') {
-      final lost = await repo.getLostReports(limit: 100); // Pagination could be added later
-      allPosts.addAll(lost);
+      requests.add(fetchSafe(() => repo.getLostReports(limit: 50), 'person', 'Lost People'));
+      requests.add(fetchSafe(() => repo.getLostDocuments(limit: 50), 'document', 'Lost Documents'));
     }
     
     if (filter == 'All' || filter == 'Found') {
-      final found = await repo.getFoundReports(limit: 100);
-      allPosts.addAll(found);
+      requests.add(fetchSafe(() => repo.getFoundReports(limit: 50), 'person', 'Found People'));
+      requests.add(fetchSafe(() => repo.getFoundDocuments(limit: 50), 'document', 'Found Documents'));
     }
 
-    // Sort by created_at descending
+    final results = await Future.wait(requests);
+    for (var res in results) {
+      allPosts.addAll(res);
+    }
+
+    // Sort by createdAt descending
     allPosts.sort((a, b) {
-      final dateA = DateTime.tryParse(a['created_at'] ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0);
-      final dateB = DateTime.tryParse(b['created_at'] ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0);
+      final dateAStr = a['createdAt'] ?? a['created_at'] ?? '';
+      final dateBStr = b['createdAt'] ?? b['created_at'] ?? '';
+      final dateA = DateTime.tryParse(dateAStr) ?? DateTime.fromMillisecondsSinceEpoch(0);
+      final dateB = DateTime.tryParse(dateBStr) ?? DateTime.fromMillisecondsSinceEpoch(0);
       return dateB.compareTo(dateA);
     });
 
@@ -49,7 +75,7 @@ final postsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
     // Apply date filter locally
     if (dateFilter != null && dateFilter.isNotEmpty) {
       allPosts = allPosts.where((post) {
-        final postDateStr = post['last_seen_date'] ?? post['created_at'] ?? '';
+        final postDateStr = post['last_seen_date'] ?? post['date'] ?? post['createdAt'] ?? post['created_at'] ?? '';
         if (postDateStr.isEmpty) return false;
         
         try {
@@ -168,20 +194,31 @@ class PostController extends StateNotifier<AsyncValue<void>> {
     try {
       final fileName = 'doc_${DateTime.now().millisecondsSinceEpoch}.jpg';
       
-      // Since backend doesn't have a specific Document endpoint, we store it as a Found report
-      await _repo.createFoundReport(
-        fullName: ownerName ?? 'Unknown Document Owner',
-        age: 0,
-        gender: 'Unknown',
-        division: location,
-        district: location,
-        description: 'Document Type: $docType. Document Number: $docNumber. ${description ?? ''}',
-        lastSeenDate: date,
-        lastSeenLocation: location,
-        contactNumber: phone,
-        imageBytes: imageBytes,
-        filename: fileName,
-      );
+      if (type.toLowerCase() == 'lost') {
+        await _repo.createLostDocument(
+          docType: docType,
+          ownerName: ownerName,
+          docNumber: docNumber,
+          location: location,
+          date: date,
+          phone: phone,
+          description: description,
+          imageBytes: imageBytes,
+          filename: fileName,
+        );
+      } else {
+        await _repo.createFoundDocument(
+          docType: docType,
+          ownerName: ownerName,
+          docNumber: docNumber,
+          location: location,
+          date: date,
+          phone: phone,
+          description: description,
+          imageBytes: imageBytes,
+          filename: fileName,
+        );
+      }
 
       _ref.invalidate(postsProvider);
       state = const AsyncValue.data(null);
@@ -191,13 +228,74 @@ class PostController extends StateNotifier<AsyncValue<void>> {
     }
   }
 
-  Future<void> deletePost(String postId, String type) async {
+  Future<void> createPetPost({
+    required String type,
+    required String petType,
+    String? name,
+    String? breed,
+    String? color,
+    String? gender,
+    required String location,
+    String? date,
+    String? phone,
+    String? description,
+    required Uint8List imageBytes,
+  }) async {
     state = const AsyncValue.loading();
     try {
-      if (type.toLowerCase() == 'found') {
-        await _repo.deleteFoundReport(postId);
+      final fileName = 'pet_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      
+      if (type.toLowerCase() == 'lost') {
+        await _repo.createLostPet(
+          petType: petType,
+          name: name,
+          breed: breed,
+          color: color,
+          gender: gender,
+          location: location,
+          date: date,
+          phone: phone,
+          description: description,
+          imageBytes: imageBytes,
+          filename: fileName,
+        );
       } else {
-        await _repo.deleteLostReport(postId);
+        await _repo.createFoundPet(
+          petType: petType,
+          name: name,
+          breed: breed,
+          color: color,
+          gender: gender,
+          location: location,
+          date: date,
+          phone: phone,
+          description: description,
+          imageBytes: imageBytes,
+          filename: fileName,
+        );
+      }
+
+      _ref.invalidate(postsProvider);
+      state = const AsyncValue.data(null);
+    } catch (e, stack) {
+      state = AsyncValue.error(e, stack);
+      rethrow;
+    }
+  }
+
+  Future<void> deletePost(String postId, String type, {String itemType = 'person'}) async {
+    state = const AsyncValue.loading();
+    try {
+      if (itemType == 'document') {
+        await _repo.deleteDocumentReport(postId);
+      } else if (itemType == 'pet') {
+        await _repo.deletePetReport(postId);
+      } else {
+        if (type.toLowerCase() == 'found') {
+          await _repo.deleteFoundReport(postId);
+        } else {
+          await _repo.deleteLostReport(postId);
+        }
       }
       _ref.invalidate(postsProvider);
       state = const AsyncValue.data(null);

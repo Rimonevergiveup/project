@@ -60,7 +60,13 @@ app = FastAPI(
     lifespan=lifespan
 )
 
+# Custom Middlewares
+app.add_middleware(AuthMiddleware)
+app.add_middleware(RequestLoggingMiddleware)
+app.add_middleware(ErrorHandlerMiddleware)
+
 # Enable CORS for Flutter app
+# Added LAST so it's the OUTERMOST middleware (executes first).
 app.add_middleware(
     CORSMiddleware,
     allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
@@ -68,7 +74,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
 # ============================================================
 # Pydantic Models
 # ============================================================
