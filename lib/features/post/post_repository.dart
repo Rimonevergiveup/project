@@ -54,29 +54,6 @@ class PostRepository {
     }
   }
 
-  Future<List<Map<String, dynamic>>> getLostPets({int page = 1, int limit = 20}) async {
-    try {
-      final response = await _dio.get('/api/v1/pets/lost', queryParameters: {'page': page, 'limit': limit});
-      if (response.data['success']) {
-        return List<Map<String, dynamic>>.from(response.data['data']);
-      }
-      return [];
-    } catch (e) {
-      throw Exception('Failed to fetch lost pets: $e');
-    }
-  }
-
-  Future<List<Map<String, dynamic>>> getFoundPets({int page = 1, int limit = 20}) async {
-    try {
-      final response = await _dio.get('/api/v1/pets/found', queryParameters: {'page': page, 'limit': limit});
-      if (response.data['success']) {
-        return List<Map<String, dynamic>>.from(response.data['data']);
-      }
-      return [];
-    } catch (e) {
-      throw Exception('Failed to fetch found pets: $e');
-    }
-  }
 
   Future<void> createLostReport({
     required String fullName,
@@ -241,86 +218,6 @@ class PostRepository {
       throw Exception('Failed to delete document report: $e');
     }
   }
-
-  Future<void> createLostPet({
-    required String petType,
-    String? name,
-    String? breed,
-    String? color,
-    String? gender,
-    required String location,
-    String? date,
-    String? phone,
-    String? description,
-    required Uint8List imageBytes,
-    required String filename,
-  }) async {
-    try {
-      FormData formData = FormData.fromMap({
-        'pet_type': petType,
-        'name': name ?? '',
-        'breed': breed ?? '',
-        'color': color ?? '',
-        'gender': gender ?? '',
-        'location': location,
-        'date': date ?? '',
-        'phone': phone ?? '',
-        'description': description ?? '',
-        'image': MultipartFile.fromBytes(
-          imageBytes, 
-          filename: filename,
-          contentType: MediaType('image', 'jpeg'),
-        ),
-      });
-
-      await _dio.post('/api/v1/pets/lost', data: formData);
-    } catch (e) {
-      throw Exception('Failed to create lost pet report: $e');
-    }
-  }
-
-  Future<void> createFoundPet({
-    required String petType,
-    String? name,
-    String? breed,
-    String? color,
-    String? gender,
-    required String location,
-    String? date,
-    String? phone,
-    String? description,
-    required Uint8List imageBytes,
-    required String filename,
-  }) async {
-    try {
-      FormData formData = FormData.fromMap({
-        'pet_type': petType,
-        'name': name ?? '',
-        'breed': breed ?? '',
-        'color': color ?? '',
-        'gender': gender ?? '',
-        'location': location,
-        'date': date ?? '',
-        'phone': phone ?? '',
-        'description': description ?? '',
-        'image': MultipartFile.fromBytes(
-          imageBytes, 
-          filename: filename,
-          contentType: MediaType('image', 'jpeg'),
-        ),
-      });
-
-      await _dio.post('/api/v1/pets/found', data: formData);
-    } catch (e) {
-      throw Exception('Failed to create found pet report: $e');
-    }
-  }
-
-  Future<void> deletePetReport(String postId) async {
-    try {
-      await _dio.delete('/api/v1/pets/$postId');
-    } catch (e) {
-      throw Exception('Failed to delete pet report: $e');
-    }
-  }
 }
+
+

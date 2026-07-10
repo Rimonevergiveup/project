@@ -1,258 +1,171 @@
-# Connect System Implementation (Production-Ready)
+# Finder Project – Final Production Audit (Pre-APK Release)
 
-Implement the **Connect System** for the Finder application.
+You are a Principal Software Architect, Principal Flutter Engineer, Principal FastAPI Architect, Senior Supabase Expert, Senior Security Engineer, QA Lead, and Mobile Release Engineer.
 
-The AI Matching Engine and Notification System are already completed and working correctly.
+Your task is to perform a **complete production audit** of the existing Finder project **before generating the Release APK**.
 
-Your task is to build the Connect System without breaking any existing functionality.
+## IMPORTANT
+
+This is an academic Final Year Project.
+
+The project is already feature-complete.
+
+I do NOT want new features.
+
+I do NOT want redesigns.
+
+I do NOT want refactoring unless it fixes a real production issue.
+
+Your task is ONLY to inspect, analyze, verify, and report.
+
+Do not modify any code unless I explicitly request fixes afterward.
 
 ---
 
-# Primary Goal
+# FIRST STEP (MANDATORY)
 
-When two reports are successfully matched:
+Inspect the entire project before making any conclusions.
 
-Lost Post → Found Post → AI Match → Notification → Connect Screen → Chat
+Analyze every existing module.
 
-The Connect Screen becomes the bridge between Notification and Chat.
+Reuse the existing architecture.
+
+Never assume missing features.
+
+Never suggest rebuilding existing modules.
 
 ---
 
-# Mandatory Constraints
+# PROJECT SCOPE
 
-## Existing Features MUST NOT Break
+Audit the complete project including:
 
-Do NOT modify or break:
+## Flutter
 
-* Authentication
-* OCR
-* Home Feed
+* UI
+* Navigation
+* Routing
+* Localization
+* Riverpod/Provider/Bloc (existing state management)
+* Dio Client
+* API Layer
+* Repository Layer
+* Chat
+* Notification
+* Connect
+* Feed
 * Search
-* Post Creation
-* AI Matching Engine
-* Notification System
-* Existing API routes
-* Existing Database Schema
-* Existing Flutter Navigation
-* Existing Riverpod Providers
-* Existing Repositories
-
-Only extend the project.
-
-Never redesign existing architecture.
+* OCR Screens
+* Authentication
+* Settings
+* Profile
+* Image Upload
+* Error Handling
+* Loading States
+* Pagination
+* Realtime
+* APK Readiness
 
 ---
 
-# Backend
+## Backend
 
-## 1. Match Details API
+Inspect
 
-If it does not already exist, create:
-
-GET /api/v1/matches/{match_id}
-
-Return
-
-```json
-{
-  "success": true,
-  "data": {
-    "match_id": "...",
-    "match_type": "person",
-    "status": "matched",
-    "confidence_level": "High",
-    "similarity_score": 0.91,
-    "matched_fields": {...},
-
-    "lost_post": {...},
-    "found_post": {...},
-
-    "lost_user": {...},
-    "found_user": {...}
-  }
-}
-```
-
-The response should include:
-
-* Match information
-* Lost report
-* Found report
-* Lost user profile
-* Found user profile
+* FastAPI
+* Routers
+* Services
+* Repositories
+* Dependency Injection
+* Middleware
+* Authentication
+* JWT
+* OCR
+* AI Matching
+* Notification
+* Connect
+* Chat
+* Event Bus
+* Background Tasks
+* Exception Handling
+* Logging
+* Database Queries
+* Supabase Integration
 
 ---
 
-## 2. Match Validation
+## Database
 
-Before returning the response:
+Inspect
+
+* Tables
+* Relationships
+* Foreign Keys
+* Constraints
+* Indexes
+* RLS Policies
+* Realtime
+* Triggers
+* Unique Constraints
+* Performance
+
+---
+
+## AI Modules
+
+Inspect
+
+* OCR
+* Face Recognition
+* Matching Engine
+* Embedding
+* Candidate Filtering
+* Background Processing
+* Threshold Logic
+
+Verify there are no logical issues.
+
+---
+
+## Security Audit
 
 Verify
 
-* Match exists
-* Status is NOT rejected
-* Status is NOT expired
+JWT Authentication
 
-If invalid
+Authorization
 
-Return
+Conversation Authorization
 
-404
+Notification Authorization
 
-or
+Match Authorization
 
-```json
-{
-"success":false,
-"message":"This match is no longer available."
-}
-```
+Ownership Validation
 
-using the existing API response format.
+RLS Policies
 
----
+API Security
 
-## 3. User Information
+File Upload Validation
 
-Return only safe profile information.
+SQL Injection Risks
 
-Include
+Privilege Escalation
 
-* id
-* full_name
-* profile_image
-* email (only if already public)
-* phone (only if your project already exposes it)
+Broken Access Control
 
-Never expose private information.
+Sensitive Data Exposure
+
+Hardcoded Secrets
+
+Environment Variables
 
 ---
 
-# Flutter
+## Chat Audit
 
-## Connect Screen
-
-Create or update
-
-connect_screen.dart
-
-The screen opens from Notification.
-
-Load match information using
-
-GET /api/v1/matches/{match_id}
-
----
-
-## UI Layout
-
-Display
-
-### Match Summary
-
-* Match Confidence
-* Similarity Score
-* Match Status
-
----
-
-### Lost Report
-
-Show
-
-* Image
-* Name
-* Location
-* Date
-* Description
-
----
-
-### Found Report
-
-Show
-
-* Image
-* Name
-* Location
-* Date
-* Description
-
----
-
-### Matched Fields
-
-Display all matched fields returned from backend.
-
-Example
-
-* Face Similarity
-* Name Similarity
-* OCR Similarity
-* Description Similarity
-* Location Similarity
-
----
-
-### User Information
-
-Display
-
-Lost User
-
-* Avatar
-* Name
-
-Found User
-
-* Avatar
-* Name
-
----
-
-### Status Badge
-
-Show
-
-Pending
-
-Matched
-
-Confirmed
-
-Rejected
-
-Expired
-
-using different colors.
-
----
-
-### Chat Button
-
-Display
-
-Start Chat
-
-ONLY IF
-
-status == matched
-
-OR
-
-status == confirmed
-
-Disable button when
-
-Rejected
-
-Expired
-
-Pending
-
----
-
-# Navigation
+Verify
 
 Notification
 
@@ -262,117 +175,314 @@ Connect Screen
 
 ↓
 
-Chat Screen
+Start Chat
 
-When notification is tapped
+↓
 
-1.
+Conversation Create
 
-Mark notification as read
+↓
 
-2.
+Realtime Chat
 
-Validate match
+↓
 
-3.
+Read Receipts
 
-Open Connect Screen
+↓
 
-Never navigate directly to Chat.
+Unread Count
 
----
+↓
 
-# Error Handling
+Conversation Authorization
 
-If
+Ensure users cannot bypass this flow.
 
-match deleted
-
-show
-
-"This match is no longer available."
-
-If
-
-network error
-
-show retry button.
-
-Never crash.
+Verify there is no way for unauthorized users to create or access conversations.
 
 ---
 
-# Loading State
+## Notification Audit
 
-While loading
+Verify
 
-Display skeleton placeholders.
+AI Match
 
-Do not show blank screen.
+↓
 
----
+Notification
 
-# Repository
+↓
 
-Reuse existing repositories.
+Notification Validation
 
-If needed
+↓
 
-extend
+Connect Screen
 
-MatchRepository
+↓
 
-ConnectRepository
+Chat
 
-Do NOT create duplicate repositories.
-
----
-
-# Riverpod
-
-Reuse existing providers.
-
-Only add new providers if absolutely necessary.
-
-Dispose providers correctly.
-
-Avoid duplicate API calls.
+Ensure the notification flow is correct and secure.
 
 ---
 
-# Performance
+## API Audit
 
-Cache loaded match details.
+Inspect every endpoint.
 
-Avoid requesting the same match repeatedly.
+Verify:
+
+* duplicate routes
+* missing routes
+* broken routes
+* wrong prefixes
+* inconsistent API naming
+* HTTP methods
+* response models
+* status codes
+* pagination
+* validation
+* error responses
+
+Verify Flutter calls the correct endpoints.
 
 ---
 
-# Security
+## Flutter Audit
 
-Never allow a user to access another user's private match.
+Inspect
 
-Always verify authorization.
+Navigation
+
+Widgets
+
+Async handling
+
+Memory leaks
+
+Disposed controllers
+
+BuildContext misuse
+
+State management
+
+Null safety
+
+Loading indicators
+
+Snackbars
+
+Dialogs
+
+Image caching
+
+Performance
+
+Unused widgets
+
+Dead code
+
+Deprecated APIs
+
+Potential runtime crashes
 
 ---
 
-# Final Validation
+## Performance Audit
 
-Before completing implementation verify:
+Inspect
 
-* python run.py starts successfully
-* flutter analyze passes
-* No import errors
-* No undefined variables
-* No duplicate routes
-* No duplicate providers
-* No duplicate repositories
-* No broken navigation
-* No regression in Authentication
-* No regression in OCR
-* No regression in Feed
-* No regression in Search
-* No regression in AI Matching
-* No regression in Notification System
+Large rebuilds
 
-Only complete the task after all validations pass successfully.
+Duplicate API requests
+
+Inefficient queries
+
+Missing pagination
+
+Realtime subscriptions
+
+Memory leaks
+
+Image loading
+
+Background tasks
+
+Heavy synchronous operations
+
+Database performance
+
+---
+
+## Build Audit
+
+Verify
+
+flutter analyze
+
+dart analyze
+
+FastAPI imports
+
+python run.py
+
+No circular imports
+
+No duplicate providers
+
+No duplicate repositories
+
+No duplicate routers
+
+No duplicate services
+
+No broken imports
+
+No missing dependencies
+
+---
+
+## Release APK Readiness
+
+Determine whether the application is safe to build as a Release APK.
+
+Verify
+
+No localhost-only dependencies
+
+Correct API base URL configuration
+
+Environment configuration
+
+Android permissions
+
+Storage permissions
+
+Camera permissions
+
+Internet permissions
+
+Notification permissions
+
+Release compatibility
+
+Crash risks
+
+---
+
+## Regression Audit
+
+Ensure the following modules still work correctly:
+
+Authentication
+
+Lost Person
+
+Found Person
+
+Documents
+
+OCR
+
+AI Matching
+
+Notifications
+
+Connect
+
+Realtime Chat
+
+Search
+
+Feed
+
+Profile
+
+Localization
+
+Settings
+
+Image Upload
+
+Nothing should be broken.
+
+---
+
+# OUTPUT FORMAT
+
+Do NOT modify any code.
+
+Only produce a complete audit report.
+
+Use exactly this structure:
+
+## PASS
+
+List every module that is working correctly.
+
+---
+
+## WARNING
+
+List every non-critical issue.
+
+Explain:
+
+* why it happens
+* impact
+* recommended fix
+
+---
+
+## CRITICAL
+
+List only production-blocking issues.
+
+Explain:
+
+* root cause
+* impact
+* recommended fix
+
+---
+
+## APK Readiness
+
+State whether the project is:
+
+✅ Ready for Release APK
+
+OR
+
+❌ Not Ready
+
+Explain why.
+
+---
+
+## Production Readiness Score
+
+Give a score out of 100.
+
+---
+
+## Final Recommendation
+
+State whether I should:
+
+* Build the Release APK now
+
+or
+
+* Fix specific issues first
+
+Do not recommend new features.
+
+Do not redesign the project.
+
+Only report real issues found in the existing implementation.
+
+Base every conclusion only on the inspected project.

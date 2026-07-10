@@ -1,26 +1,38 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:finder/theme/app_theme.dart';
+import 'package:finder/features/chat/chat_provider.dart';
+import 'package:finder/features/chat/chat_screen.dart';
 
-class ConnectScreen extends StatelessWidget {
+class ConnectScreen extends ConsumerStatefulWidget {
   final Map<String, dynamic> matchData;
+  final String notificationId;
 
   const ConnectScreen({
     super.key,
     required this.matchData,
+    required this.notificationId,
   });
 
   @override
-  Widget build(BuildContext context) {
-    final status = matchData['status'] as String? ?? 'unknown';
-    final similarityScore = matchData['similarity_score'] as num?;
-    final scorePercent = similarityScore != null ? (similarityScore * 100).toInt() : 0;
-    final matchedFields = matchData['matched_fields'] as Map<String, dynamic>? ?? {};
-    final canChat = matchData['can_chat'] == true;
+  ConsumerState<ConnectScreen> createState() => _ConnectScreenState();
+}
 
-    final lostPost = matchData['lost_post'] as Map<String, dynamic>? ?? {};
-    final foundPost = matchData['found_post'] as Map<String, dynamic>? ?? {};
-    final lostUser = matchData['lost_user'] as Map<String, dynamic>? ?? {};
-    final foundUser = matchData['found_user'] as Map<String, dynamic>? ?? {};
+class _ConnectScreenState extends ConsumerState<ConnectScreen> {
+  bool _isLoading = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final status = widget.matchData['status'] as String? ?? 'unknown';
+    final similarityScore = widget.matchData['similarity_score'] as num?;
+    final scorePercent = similarityScore != null ? (similarityScore * 100).toInt() : 0;
+    final matchedFields = widget.matchData['matched_fields'] as Map<String, dynamic>? ?? {};
+    final canChat = widget.matchData['can_chat'] == true;
+
+    final lostPost = widget.matchData['lost_post'] as Map<String, dynamic>? ?? {};
+    final foundPost = widget.matchData['found_post'] as Map<String, dynamic>? ?? {};
+    final lostUser = widget.matchData['lost_user'] as Map<String, dynamic>? ?? {};
+    final foundUser = widget.matchData['found_user'] as Map<String, dynamic>? ?? {};
 
     return Scaffold(
       appBar: AppBar(
@@ -73,16 +85,18 @@ class ConnectScreen extends StatelessWidget {
             const SizedBox(height: 32),
 
             // 5. Chat Button
-            ElevatedButton.icon(
-              onPressed: canChat ? () => _startChat(context) : null,
-              icon: const Icon(Icons.chat_bubble_outline),
-              label: const Text('Start Chat'),
-              style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                backgroundColor: canChat ? AppColors.primary : Colors.grey,
-                disabledBackgroundColor: Colors.grey.withValues(alpha: 0.5),
-              ),
-            ),
+            _isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : ElevatedButton.icon(
+                    onPressed: canChat ? () => _startChat(context) : null,
+                    icon: const Icon(Icons.chat_bubble_outline),
+                    label: const Text('Start Chat'),
+                    style: ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      backgroundColor: canChat ? AppColors.primary : Colors.grey,
+                      disabledBackgroundColor: Colors.grey.withValues(alpha: 0.5),
+                    ),
+                  ),
             if (!canChat) ...[
               const SizedBox(height: 8),
               const Text(
@@ -243,10 +257,43 @@ class ConnectScreen extends StatelessWidget {
     );
   }
 
-  void _startChat(BuildContext context) {
-    // ScaffoldMessenger.of(context).showSnackBar(
-    //   const SnackBar(content: Text('Chat system is coming soon!')),
-    // );
-    // In production, this would navigate to the Chat Screen.
+  Future<void> _startChat(BuildContext context) async {
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      final repo = ref.read(chatRepoProvider);
+      final matchId = widget.matchData['id'] ?? widget.matchData['match_id'];
+      final conv = await repo.startChat(matchId.toString(), widget.notificationId);
+
+      if (context.mounted) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => ChatScreen(
+              conversationId: conv['id'],
+              otherUserName: conv['other_user_name'] ?? 'Chat',
+              otherUserAvatar: conv['other_user_avatar'],
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceAll('Exception: ', '')),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
   }
 }

@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:flutter/foundation.dart';
 import 'package:finder/core/network/api_constants.dart';
 
 class DioClient {
@@ -30,10 +31,10 @@ class DioClient {
 
         final session = Supabase.instance.client.auth.currentSession;
         if (session != null && session.accessToken.isNotEmpty) {
-          print('DioClient: Attaching token');
+          debugPrint('DioClient: Attaching token');
           options.headers['Authorization'] = 'Bearer ${session.accessToken}';
         } else {
-          print('DioClient: NO TOKEN AVAILABLE (session is null or empty)');
+          debugPrint('DioClient: NO TOKEN AVAILABLE (session is null or empty)');
         }
         return handler.next(options);
       },

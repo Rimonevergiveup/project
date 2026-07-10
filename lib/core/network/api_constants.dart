@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class ApiConstants {
@@ -7,6 +8,9 @@ class ApiConstants {
     final envUrl = dotenv.env['BACKEND_URL'];
     if (envUrl != null && envUrl.isNotEmpty) {
       return envUrl;
+    }
+    if (kReleaseMode) {
+      throw Exception('BACKEND_URL is missing from .env in release mode');
     }
     // Default fallback
     return 'http://127.0.0.1:8000';

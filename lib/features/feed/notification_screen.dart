@@ -255,7 +255,10 @@ class NotificationScreen extends ConsumerWidget {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (context) => ConnectScreen(matchData: fullMatchData),
+                    builder: (context) => ConnectScreen(
+                      matchData: fullMatchData,
+                      notificationId: notification['id'],
+                    ),
                   ),
                 );
               }

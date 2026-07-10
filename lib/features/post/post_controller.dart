@@ -228,68 +228,12 @@ class PostController extends StateNotifier<AsyncValue<void>> {
     }
   }
 
-  Future<void> createPetPost({
-    required String type,
-    required String petType,
-    String? name,
-    String? breed,
-    String? color,
-    String? gender,
-    required String location,
-    String? date,
-    String? phone,
-    String? description,
-    required Uint8List imageBytes,
-  }) async {
-    state = const AsyncValue.loading();
-    try {
-      final fileName = 'pet_${DateTime.now().millisecondsSinceEpoch}.jpg';
-      
-      if (type.toLowerCase() == 'lost') {
-        await _repo.createLostPet(
-          petType: petType,
-          name: name,
-          breed: breed,
-          color: color,
-          gender: gender,
-          location: location,
-          date: date,
-          phone: phone,
-          description: description,
-          imageBytes: imageBytes,
-          filename: fileName,
-        );
-      } else {
-        await _repo.createFoundPet(
-          petType: petType,
-          name: name,
-          breed: breed,
-          color: color,
-          gender: gender,
-          location: location,
-          date: date,
-          phone: phone,
-          description: description,
-          imageBytes: imageBytes,
-          filename: fileName,
-        );
-      }
-
-      _ref.invalidate(postsProvider);
-      state = const AsyncValue.data(null);
-    } catch (e, stack) {
-      state = AsyncValue.error(e, stack);
-      rethrow;
-    }
-  }
 
   Future<void> deletePost(String postId, String type, {String itemType = 'person'}) async {
     state = const AsyncValue.loading();
     try {
       if (itemType == 'document') {
         await _repo.deleteDocumentReport(postId);
-      } else if (itemType == 'pet') {
-        await _repo.deletePetReport(postId);
       } else {
         if (type.toLowerCase() == 'found') {
           await _repo.deleteFoundReport(postId);

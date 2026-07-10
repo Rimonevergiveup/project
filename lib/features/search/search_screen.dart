@@ -85,6 +85,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         combinedResults.addAll(docsWithId);
       }
 
+
+
       // Sort by createdAt
       combinedResults.sort((a, b) {
         final dateA = DateTime.tryParse(a['createdAt'] ?? '') ?? DateTime(2000);
@@ -154,7 +156,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 _buildActionChip(
                   context,
                   Icons.category_outlined,
-                  _activeCategory,
+                  _activeCategory == 'All' ? l10n.translate('all') :
+                  _activeCategory == 'People' ? l10n.translate('person') :
+                  _activeCategory == 'Documents' ? l10n.translate('document') : _activeCategory,
                   onTap: () => _showCategoryPicker(context),
                 ),
                 const SizedBox(width: 8),
@@ -220,9 +224,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       final item = _searchResults[index];
                       if (item['_itemType'] == 'person') {
                         return PostCard(post: item);
-                      } else {
+                      } else if (item['_itemType'] == 'document') {
                         return DocumentCard(doc: item);
                       }
+                      return const SizedBox();
                     },
                   ),
           ),
@@ -303,7 +308,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           ),
           ListTile(
             leading: const Icon(Icons.all_inclusive),
-            title: const Text('All Categories'),
+            title: Text(AppLocalizations.of(context)!.translate('all')),
             onTap: () {
               setState(() => _activeCategory = 'All');
               Navigator.pop(context);
@@ -312,7 +317,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           ),
           ListTile(
             leading: const Icon(Icons.people_outline),
-            title: const Text('People'),
+            title: Text(AppLocalizations.of(context)!.translate('person')),
             onTap: () {
               setState(() => _activeCategory = 'People');
               Navigator.pop(context);
@@ -321,7 +326,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           ),
           ListTile(
             leading: const Icon(Icons.badge_outlined),
-            title: const Text('Documents'),
+            title: Text(AppLocalizations.of(context)!.translate('document')),
             onTap: () {
               setState(() => _activeCategory = 'Documents');
               Navigator.pop(context);

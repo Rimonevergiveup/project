@@ -5,7 +5,6 @@ import 'package:finder/theme/app_theme.dart';
 import 'package:finder/features/auth/auth_controller.dart';
 import 'package:finder/shared/post_card.dart';
 import 'package:finder/shared/document_card.dart';
-import 'package:finder/shared/pet_card.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 // FIX: Created a new combined provider that fetches BOTH People posts AND Documents
@@ -20,11 +19,10 @@ final userPostsProvider =
   // Local state to hold data from both tables
   List<Map<String, dynamic>> currentPosts = [];
   List<Map<String, dynamic>> currentDocs = [];
-  List<Map<String, dynamic>> currentPets = [];
 
   // Function to merge, filter, sort, and emit the combined list
   void emitCombined() {
-    var combined = [...currentPosts, ...currentDocs, ...currentPets];
+    var combined = [...currentPosts, ...currentDocs];
 
     // Apply Lost/Found filter if selected
     if (typeFilter != null && typeFilter.isNotEmpty) {
@@ -70,18 +68,6 @@ final userPostsProvider =
     emitCombined();
   });
 
-  // 3. Listen to Pets
-  supabase
-      .from('pets')
-      .stream(primaryKey: ['id'])
-      .eq('authorId', user.id)
-      .listen((data) {
-    currentPets = data.map((p) {
-      p['_itemType'] = 'pet';
-      return p;
-    }).toList();
-    emitCombined();
-  });
 
   // Clean up the stream when the widget is disposed
   ref.onDispose(() {
@@ -143,8 +129,6 @@ class UserPostsScreen extends ConsumerWidget {
               final item = posts[index];
               if (item['_itemType'] == 'person') {
                 return PostCard(post: item);
-              } else if (item['_itemType'] == 'pet') {
-                return PetCard(pet: item);
               } else {
                 return DocumentCard(doc: item);
               }
