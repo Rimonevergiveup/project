@@ -6,7 +6,7 @@ class NotificationRepository {
 
   Future<List<Map<String, dynamic>>> getNotifications({int page = 1, int limit = 20}) async {
     try {
-      final response = await _dio.get('/api/v1/notification', queryParameters: {
+      final response = await _dio.get('/api/v1/notification/', queryParameters: {
         'page': page,
         'limit': limit,
       });

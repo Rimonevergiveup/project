@@ -1,488 +1,219 @@
-# Finder Project – Final Production Audit (Pre-APK Release)
+You are a Principal Flutter Engineer, Senior Dio Networking Expert, FastAPI Integration Specialist, and Debugging Expert.
 
-You are a Principal Software Architect, Principal Flutter Engineer, Principal FastAPI Architect, Senior Supabase Expert, Senior Security Engineer, QA Lead, and Mobile Release Engineer.
-
-Your task is to perform a **complete production audit** of the existing Finder project **before generating the Release APK**.
+Your task is to identify and fix ONLY the root cause of the Flutter networking issue.
 
 ## IMPORTANT
 
-This is an academic Final Year Project.
+Do NOT rewrite the project.
 
-The project is already feature-complete.
+Do NOT refactor the architecture.
 
-I do NOT want new features.
+Do NOT modify UI.
 
-I do NOT want redesigns.
+Do NOT modify FastAPI business logic.
 
-I do NOT want refactoring unless it fixes a real production issue.
+Do NOT modify repositories unless absolutely necessary.
 
-Your task is ONLY to inspect, analyze, verify, and report.
+Do NOT change API endpoints.
 
-Do not modify any code unless I explicitly request fixes afterward.
+Do NOT change authentication flow.
 
----
+Do NOT introduce new packages.
 
-# FIRST STEP (MANDATORY)
+Do NOT break any existing feature.
 
-Inspect the entire project before making any conclusions.
-
-Analyze every existing module.
-
-Reuse the existing architecture.
-
-Never assume missing features.
-
-Never suggest rebuilding existing modules.
+Fix ONLY the actual bug.
 
 ---
 
-# PROJECT SCOPE
+## VERIFIED FACTS
 
-Audit the complete project including:
+Backend is running correctly.
 
-## Flutter
+Uvicorn:
 
-* UI
-* Navigation
-* Routing
-* Localization
-* Riverpod/Provider/Bloc (existing state management)
-* Dio Client
-* API Layer
-* Repository Layer
-* Chat
-* Notification
-* Connect
-* Feed
-* Search
-* OCR Screens
-* Authentication
-* Settings
-* Profile
-* Image Upload
-* Error Handling
-* Loading States
-* Pagination
-* Realtime
-* APK Readiness
+```
+0.0.0.0:8000
+```
 
----
+Health endpoint:
 
-## Backend
+```
+GET /health
+200 OK
+```
 
-Inspect
+Backend receives requests:
 
-* FastAPI
-* Routers
-* Services
-* Repositories
-* Dependency Injection
-* Middleware
-* Authentication
-* JWT
-* OCR
-* AI Matching
-* Notification
-* Connect
-* Chat
-* Event Bus
-* Background Tasks
-* Exception Handling
-* Logging
-* Database Queries
-* Supabase Integration
+```
+GET /api/v1/lost/
+200
+
+GET /api/v1/found/
+200
+
+GET /api/v1/documents/lost
+200
+
+GET /api/v1/documents/found
+200
+
+GET /api/v1/notification/
+200
+```
+
+Flutter logs:
+
+```
+DioClient: Attaching token
+```
+
+Authorization header is correctly attached.
+
+Backend authentication works.
+
+Backend business logic has already been verified.
+
+Project Health:
+
+100/100
+
+Backend is production-ready.
 
 ---
 
-## Database
+## ACTUAL PROBLEM
 
-Inspect
+Flutter shows:
 
-* Tables
-* Relationships
-* Foreign Keys
-* Constraints
-* Indexes
-* RLS Policies
-* Realtime
-* Triggers
-* Unique Constraints
-* Performance
+```
+DioException [connection timeout]
+Something went wrong
+```
 
----
+even though the backend has already completed the request successfully.
 
-## AI Modules
+Backend logs clearly prove that the requests return HTTP 200.
 
-Inspect
+Therefore this is NOT a backend timeout.
 
-* OCR
-* Face Recognition
-* Matching Engine
-* Embedding
-* Candidate Filtering
-* Background Processing
-* Threshold Logic
-
-Verify there are no logical issues.
+The bug is somewhere inside the Flutter networking layer.
 
 ---
 
-## Security Audit
+## YOUR JOB
 
-Verify
+Inspect the entire Flutter networking stack.
 
-JWT Authentication
+Especially inspect:
 
-Authorization
+* DioClient
+* Dio interceptors
+* BaseOptions
+* Base URL
+* Timeout configuration
+* Redirect handling
+* CORS handling (Flutter Web)
+* Error interceptor
+* Exception wrapping
+* Repository layer
+* API response parsing
 
-Conversation Authorization
-
-Notification Authorization
-
-Match Authorization
-
-Ownership Validation
-
-RLS Policies
-
-API Security
-
-File Upload Validation
-
-SQL Injection Risks
-
-Privilege Escalation
-
-Broken Access Control
-
-Sensitive Data Exposure
-
-Hardcoded Secrets
-
-Environment Variables
+Find the REAL root cause.
 
 ---
 
-## Chat Audit
+## VERY IMPORTANT
 
-Verify
+If the interceptor is hiding the original DioException,
+fix ONLY that.
 
-Notification
+If the timeout is fake,
+fix ONLY that.
+
+If a redirect is converted into a timeout,
+fix ONLY that.
+
+If response parsing throws the timeout,
+fix ONLY that.
+
+If DioException is recreated incorrectly,
+fix ONLY that.
+
+Do NOT guess.
+
+Trace the request from:
+
+Flutter Widget
 
 ↓
 
-Connect Screen
+Repository
 
 ↓
 
-Start Chat
+Dio
 
 ↓
 
-Conversation Create
+Interceptor
 
 ↓
 
-Realtime Chat
+HTTP
 
 ↓
 
-Read Receipts
+Response
 
 ↓
 
-Unread Count
+Parser
 
 ↓
 
-Conversation Authorization
+Widget
 
-Ensure users cannot bypass this flow.
-
-Verify there is no way for unauthorized users to create or access conversations.
+Find the exact line where the original exception is lost.
 
 ---
 
-## Notification Audit
+## DO NOT
 
-Verify
+Do NOT increase timeout unless it is proven necessary.
 
-AI Match
+Do NOT rewrite repositories.
 
-↓
+Do NOT modify backend.
 
-Notification
+Do NOT change API routes.
 
-↓
+Do NOT add retry logic.
 
-Notification Validation
+Do NOT change authentication.
 
-↓
+Do NOT change UI.
 
-Connect Screen
+Do NOT make unnecessary improvements.
 
-↓
-
-Chat
-
-Ensure the notification flow is correct and secure.
+Only fix the confirmed bug.
 
 ---
 
-## API Audit
+## OUTPUT
 
-Inspect every endpoint.
+1. Explain the exact root cause.
 
-Verify:
+2. Show the exact file.
 
-* duplicate routes
-* missing routes
-* broken routes
-* wrong prefixes
-* inconsistent API naming
-* HTTP methods
-* response models
-* status codes
-* pagination
-* validation
-* error responses
+3. Show the exact line.
 
-Verify Flutter calls the correct endpoints.
+4. Explain why the timeout is being reported incorrectly.
 
----
+5. Provide the minimal patch.
 
-## Flutter Audit
+6. Ensure zero regressions.
 
-Inspect
+7. Ensure every existing feature continues working exactly as before.
 
-Navigation
-
-Widgets
-
-Async handling
-
-Memory leaks
-
-Disposed controllers
-
-BuildContext misuse
-
-State management
-
-Null safety
-
-Loading indicators
-
-Snackbars
-
-Dialogs
-
-Image caching
-
-Performance
-
-Unused widgets
-
-Dead code
-
-Deprecated APIs
-
-Potential runtime crashes
-
----
-
-## Performance Audit
-
-Inspect
-
-Large rebuilds
-
-Duplicate API requests
-
-Inefficient queries
-
-Missing pagination
-
-Realtime subscriptions
-
-Memory leaks
-
-Image loading
-
-Background tasks
-
-Heavy synchronous operations
-
-Database performance
-
----
-
-## Build Audit
-
-Verify
-
-flutter analyze
-
-dart analyze
-
-FastAPI imports
-
-python run.py
-
-No circular imports
-
-No duplicate providers
-
-No duplicate repositories
-
-No duplicate routers
-
-No duplicate services
-
-No broken imports
-
-No missing dependencies
-
----
-
-## Release APK Readiness
-
-Determine whether the application is safe to build as a Release APK.
-
-Verify
-
-No localhost-only dependencies
-
-Correct API base URL configuration
-
-Environment configuration
-
-Android permissions
-
-Storage permissions
-
-Camera permissions
-
-Internet permissions
-
-Notification permissions
-
-Release compatibility
-
-Crash risks
-
----
-
-## Regression Audit
-
-Ensure the following modules still work correctly:
-
-Authentication
-
-Lost Person
-
-Found Person
-
-Documents
-
-OCR
-
-AI Matching
-
-Notifications
-
-Connect
-
-Realtime Chat
-
-Search
-
-Feed
-
-Profile
-
-Localization
-
-Settings
-
-Image Upload
-
-Nothing should be broken.
-
----
-
-# OUTPUT FORMAT
-
-Do NOT modify any code.
-
-Only produce a complete audit report.
-
-Use exactly this structure:
-
-## PASS
-
-List every module that is working correctly.
-
----
-
-## WARNING
-
-List every non-critical issue.
-
-Explain:
-
-* why it happens
-* impact
-* recommended fix
-
----
-
-## CRITICAL
-
-List only production-blocking issues.
-
-Explain:
-
-* root cause
-* impact
-* recommended fix
-
----
-
-## APK Readiness
-
-State whether the project is:
-
-✅ Ready for Release APK
-
-OR
-
-❌ Not Ready
-
-Explain why.
-
----
-
-## Production Readiness Score
-
-Give a score out of 100.
-
----
-
-## Final Recommendation
-
-State whether I should:
-
-* Build the Release APK now
-
-or
-
-* Fix specific issues first
-
-Do not recommend new features.
-
-Do not redesign the project.
-
-Only report real issues found in the existing implementation.
-
-Base every conclusion only on the inspected project.
+Return only the minimal production-ready fix.

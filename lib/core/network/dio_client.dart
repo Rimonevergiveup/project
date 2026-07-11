@@ -58,11 +58,7 @@ class DioClient {
         }
         
         // Return a new exception with the custom message so it bubbles up cleanly
-        final customError = DioException(
-          requestOptions: e.requestOptions,
-          response: e.response,
-          type: e.type,
-          error: errorMessage,
+        final customError = e.copyWith(
           message: errorMessage,
         );
         

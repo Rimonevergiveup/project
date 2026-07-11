@@ -7,7 +7,7 @@ class ChatRepository {
 
   Future<Map<String, dynamic>> startChat(String matchId, String notificationId) async {
     final response = await _dioClient.dio.post(
-      '/chat/start',
+      '/api/v1/chat/start',
       data: {
         'match_id': matchId,
         'notification_id': notificationId,
@@ -17,14 +17,14 @@ class ChatRepository {
   }
 
   Future<List<Map<String, dynamic>>> getConversations() async {
-    final response = await _dioClient.dio.get('/chat/conversations');
+    final response = await _dioClient.dio.get('/api/v1/chat/conversations');
     final data = response.data['conversations'] as List;
     return List<Map<String, dynamic>>.from(data);
   }
 
   Future<Map<String, dynamic>> getMessages(String conversationId, {int limit = 50, int offset = 0}) async {
     final response = await _dioClient.dio.get(
-      '/chat/$conversationId/messages',
+      '/api/v1/chat/$conversationId/messages',
       queryParameters: {'limit': limit, 'offset': offset},
     );
     return response.data;
@@ -32,7 +32,7 @@ class ChatRepository {
 
   Future<Map<String, dynamic>> sendMessage(String conversationId, {String messageType = 'TEXT', String? message, String? imageUrl}) async {
     final response = await _dioClient.dio.post(
-      '/chat/$conversationId/messages',
+      '/api/v1/chat/$conversationId/messages',
       data: {
         'message_type': messageType,
         if (message != null) 'message': message,
@@ -43,11 +43,11 @@ class ChatRepository {
   }
 
   Future<void> markAsRead(String conversationId) async {
-    await _dioClient.dio.put('/chat/$conversationId/read');
+    await _dioClient.dio.put('/api/v1/chat/$conversationId/read');
   }
 
   Future<int> getUnreadCount() async {
-    final response = await _dioClient.dio.get('/chat/unread-count');
+    final response = await _dioClient.dio.get('/api/v1/chat/unread-count');
     return response.data['unread_count'] as int;
   }
 }
