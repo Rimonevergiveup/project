@@ -18,23 +18,29 @@ final userCombinedStatsProvider = FutureProvider<Map<String, int>>((ref) async {
   final supabase = Supabase.instance.client;
 
   try {
-    // Fetch person posts count
-    final postsData = await supabase
+    // Fetch person posts count (deleted_at needed to exclude soft-deleted)
+    final postsRaw = await supabase
         .from('posts')
-        .select('type')
+        .select('type, deleted_at')
         .eq('authorId', user.id);
 
     // Fetch documents count
-    final docsData = await supabase
+    final docsRaw = await supabase
         .from('documents')
-        .select('type')
+        .select('type, deleted_at')
         .eq('authorId', user.id);
+
+    // Exclude soft-deleted records from statistics.
+    final postsData =
+        List<Map<String, dynamic>>.from(postsRaw).where((p) => p['deleted_at'] == null).toList();
+    final docsData =
+        List<Map<String, dynamic>>.from(docsRaw).where((d) => d['deleted_at'] == null).toList();
 
     // Calculate combined stats
     int total = postsData.length + docsData.length;
-    int found = postsData.where((p) => p['type'] == 'found').length + 
+    int found = postsData.where((p) => p['type'] == 'found').length +
                 docsData.where((d) => d['type'] == 'found').length;
-    int lost = postsData.where((p) => p['type'] == 'lost').length + 
+    int lost = postsData.where((p) => p['type'] == 'lost').length +
                docsData.where((d) => d['type'] == 'lost').length;
 
     return {'total': total, 'found': found, 'lost': lost};

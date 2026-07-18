@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:finder/theme/app_theme.dart';
 import 'package:finder/features/chat/chat_provider.dart';
 import 'package:finder/features/chat/chat_screen.dart';
+import 'package:finder/features/feed/match_repository.dart';
 
 class ConnectScreen extends ConsumerStatefulWidget {
   final Map<String, dynamic> matchData;
@@ -21,18 +22,27 @@ class ConnectScreen extends ConsumerStatefulWidget {
 class _ConnectScreenState extends ConsumerState<ConnectScreen> {
   bool _isLoading = false;
 
+  // Local copy so Accept/Decline can refresh the match in place.
+  late Map<String, dynamic> _matchData;
+
+  @override
+  void initState() {
+    super.initState();
+    _matchData = Map<String, dynamic>.from(widget.matchData);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final status = widget.matchData['status'] as String? ?? 'unknown';
-    final similarityScore = widget.matchData['similarity_score'] as num?;
+    final status = _matchData['status'] as String? ?? 'unknown';
+    final similarityScore = _matchData['similarity_score'] as num?;
     final scorePercent = similarityScore != null ? (similarityScore * 100).toInt() : 0;
-    final matchedFields = widget.matchData['matched_fields'] as Map<String, dynamic>? ?? {};
-    final canChat = widget.matchData['can_chat'] == true;
+    final matchedFields = _matchData['matched_fields'] as Map<String, dynamic>? ?? {};
+    final canChat = _matchData['can_chat'] == true;
 
-    final lostPost = widget.matchData['lost_post'] as Map<String, dynamic>? ?? {};
-    final foundPost = widget.matchData['found_post'] as Map<String, dynamic>? ?? {};
-    final lostUser = widget.matchData['lost_user'] as Map<String, dynamic>? ?? {};
-    final foundUser = widget.matchData['found_user'] as Map<String, dynamic>? ?? {};
+    final lostPost = _matchData['lost_post'] as Map<String, dynamic>? ?? {};
+    final foundPost = _matchData['found_post'] as Map<String, dynamic>? ?? {};
+    final lostUser = _matchData['lost_user'] as Map<String, dynamic>? ?? {};
+    final foundUser = _matchData['found_user'] as Map<String, dynamic>? ?? {};
 
     return Scaffold(
       appBar: AppBar(
@@ -84,7 +94,41 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
             ),
             const SizedBox(height: 32),
 
-            // 5. Chat Button
+            // 5. Accept / Decline — a match starts as 'pending' and chat only
+            // unlocks after confirmation, so the user must be able to respond.
+            if (status == 'pending' && !_isLoading) ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: () => _respondToMatch(context, 'confirmed'),
+                      icon: const Icon(Icons.check_circle_outline),
+                      label: const Text('Confirm Match'),
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        backgroundColor: AppColors.success,
+                        foregroundColor: Colors.white,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _respondToMatch(context, 'rejected'),
+                      icon: const Icon(Icons.cancel_outlined),
+                      label: const Text('Decline'),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        foregroundColor: AppColors.error,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+            ],
+
+            // 6. Chat Button
             _isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : ElevatedButton.icon(
@@ -257,6 +301,59 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
     );
   }
 
+  Future<void> _respondToMatch(BuildContext context, String response) async {
+    setState(() => _isLoading = true);
+
+    final repo = MatchRepository();
+    final matchId =
+        (_matchData['match_id'] ?? _matchData['id'])?.toString() ?? '';
+
+    try {
+      if (response == 'confirmed') {
+        await repo.confirmMatch(matchId);
+      } else {
+        await repo.rejectMatch(matchId);
+      }
+
+      if (response == 'rejected') {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Match declined.')),
+          );
+          Navigator.pop(context);
+        }
+        return;
+      }
+
+      // Refresh the match so status/can_chat reflect the confirmation.
+      final fresh = await repo.getMatch(matchId);
+      if (mounted) {
+        setState(() => _matchData = fresh);
+      }
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Match confirmed! You can now start a chat.'),
+            backgroundColor: AppColors.success,
+          ),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceAll('Exception: ', '')),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
+  }
+
   Future<void> _startChat(BuildContext context) async {
     setState(() {
       _isLoading = true;
@@ -264,7 +361,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
 
     try {
       final repo = ref.read(chatRepoProvider);
-      final matchId = widget.matchData['id'] ?? widget.matchData['match_id'];
+      final matchId = _matchData['id'] ?? _matchData['match_id'];
       final conv = await repo.startChat(matchId.toString(), widget.notificationId);
 
       if (context.mounted) {

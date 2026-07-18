@@ -166,8 +166,16 @@ create table if not exists public.notifications (
   body text not null,
   data jsonb, -- Store match details, contact info, etc.
   is_read boolean default false,
+  notification_type text, -- match_found, match_confirmed, match_rejected, report_updated, system
+  match_id uuid, -- References person_matches or document_matches
+  match_type text, -- person or document
   "createdAt" timestamp with time zone default timezone('utc'::text, now()) not null
 );
+
+-- Partial unique index for upsert deduplication (only when match_id is set)
+create unique index if not exists idx_notifications_user_match_type
+  on public.notifications (user_id, match_id, notification_type)
+  where match_id is not null;
 
 -- 7. Enable RLS for notifications
 alter table public.notifications enable row level security;
@@ -273,6 +281,53 @@ create policy "Service role can manage matches"
   to service_role
   using (true)
   with check (true);
+
+-- 9.7 Create person_matches table (used by live MatchRepository code path)
+-- Stores AI match results between lost and found person reports.
+-- NOTE: This differs from post_matches above — the live code targets this table.
+create table if not exists public.person_matches (
+  id uuid default gen_random_uuid() primary key,
+  lost_post_id uuid references public.posts(id) not null,
+  found_post_id uuid references public.posts(id) not null,
+  similarity_score float not null default 0.0,
+  final_score float not null default 0.0,
+  confidence_level text default 'Low',
+  matched_fields jsonb default '{}'::jsonb,
+  status text default 'pending',
+  matched_at timestamp with time zone default timezone('utc'::text, now()),
+  confirmed_at timestamp with time zone,
+  rejected_at timestamp with time zone,
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null,
+  updated_at timestamp with time zone default timezone('utc'::text, now()) not null,
+  unique(lost_post_id, found_post_id)
+);
+
+-- Enable RLS for person_matches
+alter table public.person_matches enable row level security;
+
+-- Users can view matches for their own posts
+create policy "Users can view their own person matches"
+  on public.person_matches
+  for select
+  to authenticated
+  using (
+    lost_post_id in (select id from public.posts where "authorId" = auth.uid())
+    or found_post_id in (select id from public.posts where "authorId" = auth.uid())
+  );
+
+-- Service role can manage all person matches (for AI backend)
+create policy "Service role can manage person matches"
+  on public.person_matches
+  for all
+  to service_role
+  using (true)
+  with check (true);
+
+-- Indexes for common lookups
+create index idx_person_matches_status on public.person_matches (status);
+create index idx_person_matches_lost on public.person_matches (lost_post_id);
+create index idx_person_matches_found on public.person_matches (found_post_id);
+create index idx_person_matches_final_score on public.person_matches (final_score desc);
 
 -- 10. Create AI face search function
 create or replace function match_faces (

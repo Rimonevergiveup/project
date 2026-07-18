@@ -86,7 +86,15 @@ class PostRepository {
         ),
       });
 
-      await _dio.post('/api/v1/lost/', data: formData);
+      // Report creation runs face-embedding inference server-side; the
+      // first request after a backend restart can exceed the default 15s
+      // receive timeout (model load), which would surface a false failure
+      // for a report that was actually created.
+      await _dio.post(
+        '/api/v1/lost/',
+        data: formData,
+        options: Options(receiveTimeout: const Duration(seconds: 120)),
+      );
     } catch (e) {
       throw Exception('Failed to create lost report: $e');
     }
@@ -123,7 +131,12 @@ class PostRepository {
         ),
       });
 
-      await _dio.post('/api/v1/found/', data: formData);
+      // See createLostReport: allow time for server-side face embedding.
+      await _dio.post(
+        '/api/v1/found/',
+        data: formData,
+        options: Options(receiveTimeout: const Duration(seconds: 120)),
+      );
     } catch (e) {
       throw Exception('Failed to create found report: $e');
     }

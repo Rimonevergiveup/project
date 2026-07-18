@@ -12,5 +12,6 @@ easyocr
 sentence-transformers
 gunicorn
 python-multipart
+psycopg2-binary
 pytest
 pytest-asyncio

@@ -96,9 +96,15 @@ final postsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
 
     return allPosts.map((post) {
       post['postId'] = post['id'];
-      post['type'] = post.containsKey('status') && post['status'] != null 
-          ? (post['status'].toString().toLowerCase().contains('found') ? 'found' : 'lost') 
-          : 'lost'; 
+      // Preserve the real `type` from the backend ('lost'/'found').
+      // Previously this was overwritten from `status`, but `status` holds
+      // the lifecycle state ('published'/'deleted'), so every found item
+      // was mislabeled as lost. Only derive from status as a last resort.
+      final existingType = post['type']?.toString().toLowerCase();
+      if (existingType != 'lost' && existingType != 'found') {
+        final statusValue = post['status']?.toString().toLowerCase() ?? '';
+        post['type'] = statusValue.contains('found') ? 'found' : 'lost';
+      }
       return post;
     }).toList();
   } catch (e) {

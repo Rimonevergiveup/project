@@ -60,10 +60,12 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# Custom Middlewares
-app.add_middleware(AuthMiddleware)
-app.add_middleware(RequestLoggingMiddleware)
-app.add_middleware(ErrorHandlerMiddleware)
+# NOTE: AuthMiddleware / RequestLoggingMiddleware / ErrorHandlerMiddleware
+# belong to the structured backend (app/main.py) and were never imported
+# here — registering them crashed this legacy entrypoint at import time
+# with a NameError. This legacy server is not the deployed app
+# (Dockerfile runs `python run.py` → app.main:app); it is kept only for
+# reference and must remain importable.
 
 # Enable CORS for Flutter app
 # Added LAST so it's the OUTERMOST middleware (executes first).

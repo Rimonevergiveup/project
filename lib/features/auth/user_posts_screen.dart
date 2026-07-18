@@ -42,12 +42,15 @@ final userPostsProvider =
   }
 
   // 1. Listen to People Posts
-  supabase
+  final StreamSubscription postsSub = supabase
       .from('posts')
       .stream(primaryKey: ['id'])
       .eq('authorId', user.id)
       .listen((data) {
-    currentPosts = data.map((p) {
+    currentPosts = data
+        // Hide soft-deleted reports (deleted_at is set on soft delete).
+        .where((p) => p['deleted_at'] == null)
+        .map((p) {
       p['postId'] = p['id'];
       p['_itemType'] = 'person';
       return p;
@@ -56,12 +59,15 @@ final userPostsProvider =
   });
 
   // 2. Listen to Documents
-  supabase
+  final StreamSubscription docsSub = supabase
       .from('documents')
       .stream(primaryKey: ['id'])
       .eq('authorId', user.id)
       .listen((data) {
-    currentDocs = data.map((d) {
+    currentDocs = data
+        // Hide soft-deleted documents.
+        .where((d) => d['deleted_at'] == null)
+        .map((d) {
       d['_itemType'] = 'document';
       return d;
     }).toList();
@@ -69,8 +75,12 @@ final userPostsProvider =
   });
 
 
-  // Clean up the stream when the widget is disposed
+  // Clean up the streams AND the outer controller when the provider is
+  // disposed. Without cancelling the underlying Supabase subscriptions, each
+  // navigation into UserPostsScreen leaks two Realtime listeners.
   ref.onDispose(() {
+    postsSub.cancel();
+    docsSub.cancel();
     controller.close();
   });
 

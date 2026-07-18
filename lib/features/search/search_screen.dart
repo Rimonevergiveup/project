@@ -32,28 +32,40 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   Future<void> _fetchResults() async {
     setState(() => _isLoading = true);
     final supabase = Supabase.instance.client;
-    
+
     try {
       List<Map<String, dynamic>> combinedResults = [];
+
+      // Sanitize the free-text search input before it is interpolated into a
+      // PostgREST ``.or(...)`` filter. Without this, characters like ``,`` and
+      // ``)`` would let a crafted query smuggle additional filter clauses.
+      // We escape the LIKE wildcards ``%``/``_`` too so a literal ``%`` typed
+      // by the user matches a literal ``%`` instead of "anything".
+      final String safeQuery = _sanitizeForOrFilter(_searchQuery);
 
       // 1. Fetch from Posts (People) if category is All or People
       if (_activeCategory == 'All' || _activeCategory == 'People') {
         dynamic postQuery = supabase.from('posts').select();
-        
+
         if (_activeStatus != 'All') {
           postQuery = postQuery.eq('type', _activeStatus.toLowerCase());
         }
-        
+
         if (_selectedLocation != null) {
           postQuery = postQuery.ilike('location', '%$_selectedLocation%');
         }
 
-        if (_searchQuery.isNotEmpty) {
-          postQuery = postQuery.or('name.ilike.%$_searchQuery%,description.ilike.%$_searchQuery%,location.ilike.%$_searchQuery%');
+        if (safeQuery.isNotEmpty) {
+          postQuery = postQuery.or('name.ilike.%$safeQuery%,description.ilike.%$safeQuery%,location.ilike.%$safeQuery%');
         }
 
-        final postData = await postQuery.order('createdAt', ascending: false);
-        final postsWithId = List<Map<String, dynamic>>.from(postData).map((p) {
+        // Cap the result set — an unbounded select would fetch every row.
+        final postData =
+            await postQuery.order('createdAt', ascending: false).limit(100);
+        final postsWithId = List<Map<String, dynamic>>.from(postData)
+            // Hide soft-deleted reports (deleted_at is set on soft delete).
+            .where((p) => p['deleted_at'] == null)
+            .map((p) {
           p['postId'] = p['id'];
           p['_itemType'] = 'person';
           return p;
@@ -64,7 +76,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       // 2. Fetch from Documents if category is All or Documents
       if (_activeCategory == 'All' || _activeCategory == 'Documents') {
         dynamic docQuery = supabase.from('documents').select();
-        
+
         if (_activeStatus != 'All') {
           docQuery = docQuery.eq('type', _activeStatus.toLowerCase());
         }
@@ -72,13 +84,18 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         if (_selectedLocation != null) {
           docQuery = docQuery.ilike('location', '%$_selectedLocation%');
         }
-        
-        if (_searchQuery.isNotEmpty) {
-          docQuery = docQuery.or('owner_name.ilike.%$_searchQuery%,doc_type.ilike.%$_searchQuery%,description.ilike.%$_searchQuery%');
+
+        if (safeQuery.isNotEmpty) {
+          docQuery = docQuery.or('owner_name.ilike.%$safeQuery%,doc_type.ilike.%$safeQuery%,description.ilike.%$safeQuery%');
         }
 
-        final docData = await docQuery.order('createdAt', ascending: false);
-        final docsWithId = List<Map<String, dynamic>>.from(docData).map((d) {
+        // Cap the result set — an unbounded select would fetch every row.
+        final docData =
+            await docQuery.order('createdAt', ascending: false).limit(100);
+        final docsWithId = List<Map<String, dynamic>>.from(docData)
+            // Hide soft-deleted documents.
+            .where((d) => d['deleted_at'] == null)
+            .map((d) {
           d['_itemType'] = 'document';
           return d;
         }).toList();
@@ -102,6 +119,22 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     } finally {
       setState(() => _isLoading = false);
     }
+  }
+
+  /// Escape characters that have meaning inside a PostgREST ``.or(...)``
+  /// filter or in an ``ilike`` pattern. Returns an empty string if the input
+  /// is empty. This is not a full parser — it removes the specific characters
+  /// that would let a caller smuggle in extra filter clauses.
+  String _sanitizeForOrFilter(String raw) {
+    final String trimmed = raw.trim();
+    if (trimmed.isEmpty) return '';
+    return trimmed
+        .replaceAll('\\', r'\\')
+        .replaceAll(',', ' ')
+        .replaceAll('(', ' ')
+        .replaceAll(')', ' ')
+        .replaceAll('%', r'\%')
+        .replaceAll('_', r'\_');
   }
 
   @override

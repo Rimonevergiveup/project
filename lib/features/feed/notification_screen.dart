@@ -121,7 +121,8 @@ class NotificationScreen extends ConsumerWidget {
 
     final isRead = notification['is_read'] == true;
     final data = notification['metadata'] as Map<String, dynamic>? ?? {};
-    final notifType = notification['type'] ?? '';
+    // Backend field is `notification_type`; keep `type` as a legacy fallback.
+    final notifType = notification['notification_type'] ?? notification['type'] ?? '';
     final isMatch = notifType == 'match_found' || notifType == 'document_match';
     final isConfirmed = notifType == 'match_confirmed';
     final isRejected = notifType == 'match_rejected';
@@ -233,7 +234,8 @@ class NotificationScreen extends ConsumerWidget {
 
           // Navigate to match details if applicable
           if (data.isNotEmpty && (isMatch || isConfirmed || isContactShared)) {
-            final matchId = data['match_id'] ?? data['id'];
+            final matchId =
+                data['match_id'] ?? notification['match_id'] ?? data['id'];
             if (matchId == null) return;
             
             // Show loading indicator
