@@ -1,17 +1,52 @@
-fastapi
-uvicorn
-pydantic
-pydantic-settings
-supabase
-httpx
-redis
-python-dotenv
-deepface
-opencv-python-headless
-easyocr
-sentence-transformers
+# ============================================================================
+# Finder backend — production requirements
+#
+# Versions are pinned to the EXACT versions installed and verified working in
+# the development environment (venv311), harvested from installed package
+# metadata. Unpinned installs on Railway previously risked (a) resolving
+# different/incompatible versions and (b) pulling the CUDA-enabled torch
+# build (~2.4GB) that a CPU-only Railway container cannot use.
+#
+# The extra index below makes pip prefer CPU-only torch/torchvision wheels
+# (2.11.0+cpu satisfies ==2.11.0 and PEP 440 ranks it above the CUDA build),
+# cutting roughly 2GB from the image.
+# ============================================================================
+--extra-index-url https://download.pytorch.org/whl/cpu
+
+# --- Web framework ---
+fastapi==0.133.1
+uvicorn==0.41.0
+starlette==0.52.1
+pydantic==2.12.5
+pydantic-settings==2.14.2
+python-multipart==0.0.22
+python-dotenv==1.2.1
+
+# --- Supabase ---
+supabase==2.28.0
+httpx==0.28.1
+
+# --- AI stack (verified working together locally) ---
+deepface==0.0.98
+tf-keras==2.20.1          # REQUIRED: DeepFace on TensorFlow >= 2.16 imports tf_keras;
+                          # without it DeepFace fails to load and face matching
+                          # silently degrades to zero vectors in production.
+tensorflow==2.20.0
+torch==2.11.0
+torchvision==0.26.0
+easyocr==1.7.2
+sentence-transformers==5.6.0
+opencv-python-headless==4.13.0.92
+numpy==2.4.2
+pillow==12.1.1
+
+# --- Not used by the runtime request path (kept for tooling/compatibility) ---
+# gunicorn: alternative process manager (CMD uses uvicorn via run.py)
+# redis: reserved for future caching (app/cache is a stub)
+# psycopg2-binary: used only by the local setup_database.py utility
+# pytest/pytest-asyncio: test tooling
 gunicorn
-python-multipart
+redis
 psycopg2-binary
 pytest
 pytest-asyncio
