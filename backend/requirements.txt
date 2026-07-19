@@ -50,3 +50,4 @@ redis
 psycopg2-binary
 pytest
 pytest-asyncio
+email-validator>=2.2.0
