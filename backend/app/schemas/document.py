@@ -14,7 +14,13 @@ Document type literals are also exported for use in other schemas.
 
 from __future__ import annotations
 
-from typing import Any, Dict, Literal, Optional
+# NOTE: this module uses `from __future__ import annotations`, so every
+# annotation is stored as a lazily-evaluated string. Any typing name used in a
+# field annotation MUST therefore be imported here — otherwise Pydantic cannot
+# resolve it, the model stays "not fully defined", and /openapi.json fails with
+# HTTP 500 even though the application starts and the endpoints work.
+# `List` was missing and is required by OCRExtractResponse.
+from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator
 

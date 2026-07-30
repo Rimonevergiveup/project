@@ -43,6 +43,21 @@ RUN mkdir -p /data/cache/huggingface /data/cache/easyocr /data/cache/.deepface
 COPY requirements.txt /app/
 RUN pip install --no-cache-dir -r requirements.txt
 
+# ---------------------------------------------------------------------------
+# Bake the startup AI models INTO the image.
+#
+# The FastAPI lifespan preloads EasyOCR (~100MB) and the multilingual
+# Sentence-Transformer (~471MB) before the server accepts connections. On a
+# fresh container these download at boot, which makes the health check fail
+# during deployment (App Runner / ECS mark the deploy unhealthy while the port
+# is still silent). Downloading them here — a layer that does NOT depend on the
+# app source, so code changes don't bust it — makes startup a cache hit and the
+# health check pass. DeepFace/ArcFace loads lazily on the first face-match
+# request (not at startup), so it is intentionally NOT baked.
+# ---------------------------------------------------------------------------
+RUN python -c "import easyocr; easyocr.Reader(['en','bn'], gpu=False)" && \
+    python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2')"
+
 # Copy project files
 COPY . /app/
 
